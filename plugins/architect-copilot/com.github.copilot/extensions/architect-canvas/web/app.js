@@ -31,8 +31,14 @@
     suppressUntil: 0,
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     saveTimer: undefined,
-    /** @type {{ xml: string, slug: string, version: number, key: string | null } | null} */
+    /** @type {{ xml: string, slug: string, version: number } | null} */
     pendingSave: null,
+    /** Saves run one after another so each can rebase onto the version the previous one produced. */
+    saveChain: Promise.resolve(),
+    /** @type {Map<string, number>} "slug:version" → version this page's own save turned it into */
+    ownVersions: new Map(),
+    /** @type {string | null} */
+    loadedSlug: null,
     /** @type {Array<{ id: number, resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
     pendingExports: [],
     /** @type {Array<() => void>} */
@@ -258,6 +264,9 @@
     // An edit captured against the diagram being replaced is saved against that diagram's own
     // slug and version (the server rejects it as a conflict if the version moved on).
     flushPendingSave();
+    // Until the new diagram is in the editor, autosaves still describe the old one: ignore them.
+    editor.loadedVersion = null;
+    editor.loadedSlug = null;
     editor.loadedKey = key;
     const res = await get(`api/diagram${editor.viewingVersion != null ? `?version=${editor.viewingVersion}` : ""}`).catch((error) => {
       toast(error.message, { error: true });
@@ -265,6 +274,7 @@
     });
     if (!res?.xml) return;
     editor.loadedVersion = res.version;
+    editor.loadedSlug = design.slug;
     editor.readOnly = !res.current || Boolean(res.highlighted);
     editor.suppressUntil = Date.now() + 1500;
     toDrawio({ action: "load", xml: res.xml, autosave: editor.readOnly ? 0 : 1, fit: 1 });
@@ -393,9 +403,9 @@
 
   /** @param {string} xml */
   function onAutosave(xml) {
-    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !ui.slug || editor.loadedVersion == null) return;
+    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !editor.loadedSlug || editor.loadedVersion == null) return;
     clearTimeout(editor.saveTimer);
-    editor.pendingSave = { xml, slug: ui.slug, version: editor.loadedVersion, key: editor.loadedKey };
+    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion };
     editor.saveTimer = setTimeout(flushPendingSave, SAVE_DEBOUNCE_MS);
   }
 
@@ -403,25 +413,32 @@
     clearTimeout(editor.saveTimer);
     const pending = editor.pendingSave;
     editor.pendingSave = null;
-    if (pending) void saveEdit(pending);
+    if (pending) editor.saveChain = editor.saveChain.then(() => saveEdit(pending));
   }
 
-  /** @param {{ xml: string, slug: string, version: number, key: string | null }} edit */
+  /** @param {{ xml: string, slug: string, version: number }} edit */
   async function saveEdit(edit) {
+    // Each autosave carries the whole editor state, so an edit made on top of this page's own
+    // earlier save can be rebased onto the version that save produced.
+    let base = edit.version;
+    for (let guard = 0; guard < 1000 && editor.ownVersions.has(`${edit.slug}:${base}`); guard++) {
+      base = /** @type {number} */ (editor.ownVersions.get(`${edit.slug}:${base}`));
+    }
+    const shown = () => editor.loadedSlug === edit.slug && editor.loadedVersion === base;
     try {
       const cells = await parseCells(edit.xml);
-      const res = await post("api/edit", { slug: edit.slug, baseVersion: edit.version, cells, xml: edit.xml });
-      const stillShown = editor.loadedKey === edit.key;
+      const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml });
       if (res.conflict) {
         toast("Your last edit was not saved because the diagram changed meanwhile (the agent updated it). The latest version is shown; please redo the edit.", { error: true });
-        if (stillShown) {
+        if (shown()) {
           await refresh();
           await loadDiagram(true);
         }
         return;
       }
       if (res.changed && res.structural) {
-        if (stillShown) {
+        editor.ownVersions.set(`${edit.slug}:${base}`, res.version);
+        if (shown()) {
           editor.loadedVersion = res.version;
           editor.loadedKey = `${edit.slug}:${res.version}:${highlightKey()}`;
         }
@@ -1034,7 +1051,13 @@
       }
       void refresh().then(() => (slugChanged ? loadDiagram(true) : undefined));
     });
-    events.addEventListener("changed", () => void refresh());
+    events.addEventListener("changed", (e) => {
+      // A change caused by this page's own save: let the save finish (it records the new version)
+      // so the refresh does not reload the editor under the user.
+      const change = JSON.parse(/** @type {MessageEvent} */ (e).data);
+      if (change.fromThisCanvas) void editor.saveChain.then(refresh);
+      else void refresh();
+    });
     events.addEventListener("command", (e) => void onCommand(JSON.parse(/** @type {MessageEvent} */ (e).data)));
   }
 

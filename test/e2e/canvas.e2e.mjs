@@ -115,6 +115,8 @@ try {
       { id: "regions", question: "Regions?", type: "multi", options: ["West Europe", "North Europe", "East US"], allowOther: true },
     ],
   });
+  const other = await service.createDesign({ title: "Other design" });
+  await service.renderDiagram(other.slug, { title: "Other", nodes: [{ id: "solo", label: "Solo", tier: "compute" }], connections: [] });
   const session = { send: async (/** @type {{ prompt: string }} */ o) => void sent.push(o.prompt) };
   const { url } = await host.open({ instanceId: "e2e", service, session, input: { slug } });
   const instance = /** @type {any} */ (host.get("e2e"));
@@ -213,6 +215,37 @@ try {
     assert.ok(after.diagram.nodes.some((/** @type {any} */ n) => n.id === "bus"), "the agent's node is kept");
     assert.ok(after.diagram.nodes.some((/** @type {any} */ n) => n.label === "Front Door"), "the stale edit was not applied");
     assert.match((await inDrawio("window.lastLoad")).xml, /label="Events"/);
+  });
+
+  await step("back-to-back edits are both saved without false conflicts", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    const before = await service.getState(slug);
+    const xml = String(await inDrawio("window.currentXml()"));
+    const first = xml.replace('label="Customer"', 'label="Shopper"');
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), first);
+    await page.waitForTimeout(820);
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), first.replace('label="Orders DB"', 'label="Order Store"'));
+    await until(async () => (await service.getState(slug)).diagram.nodes.some((/** @type {any} */ n) => n.label === "Order Store"), "second edit saved");
+    const after = await service.getState(slug);
+    assert.ok(after.diagram.nodes.some((/** @type {any} */ n) => n.label === "Shopper"));
+    assert.ok(after.version >= before.version + 1);
+    assert.equal(await page.isVisible("#toast.error"), false);
+  });
+
+  await step("switching designs with an edit pending saves it to the original design only", async () => {
+    if (useRealDrawio) return;
+    const otherBefore = await service.getState(other.slug);
+    const xml = String(await inDrawio("window.currentXml()"));
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), xml.replace('label="Shopper"', 'label="Buyer"'));
+    await page.selectOption("#design-select", other.slug);
+    await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design loaded");
+    await until(async () => (await service.getState(slug)).diagram.nodes.some((/** @type {any} */ n) => n.label === "Buyer"), "pending edit saved to the first design");
+    const otherAfter = await service.getState(other.slug);
+    assert.deepEqual(otherAfter.diagram, otherBefore.diagram, "the other design is untouched");
+    assert.equal(otherAfter.version, otherBefore.version);
+    await page.selectOption("#design-select", slug);
+    await until(async () => /label="Buyer"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "first design loaded again");
   });
 
   await step("assessment tab shows pillar scores and highlights evidence nodes", async () => {
