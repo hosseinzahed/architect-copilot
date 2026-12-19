@@ -1,0 +1,19 @@
+{
+  "name": "architect-copilot-dev",
+  "private": true,
+  "description": "Development tooling for the architect-copilot plugin. Not shipped with the plugin.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/**/*.test.mjs\"",
+    "typecheck": "tsc -p jsconfig.json",
+    "check": "npm run typecheck && npm test",
+    "sync:icons:azure": "node scripts/sync-azure-icons.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
