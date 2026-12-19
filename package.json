@@ -8,10 +8,12 @@
   },
   "scripts": {
     "test": "node --test --test-reporter=spec \"test/**/*.test.mjs\"",
+    "test:e2e": "node test/e2e/canvas.e2e.mjs",
+    "runtime-check": "node scripts/runtime-check.mjs",
     "typecheck": "tsc -p jsconfig.json",
-    "manifest": "node scripts/build-manifest.mjs",
-    "manifest:check": "node scripts/build-manifest.mjs --check",
-    "check": "npm run manifest:check && npm run typecheck && npm test",
+    "generate": "node scripts/build-manifest.mjs && node scripts/build-icon-catalog.mjs",
+    "generate:check": "node scripts/build-manifest.mjs --check && node scripts/build-icon-catalog.mjs --check",
+    "check": "npm run generate:check && npm run typecheck && npm test",
     "sync:icons:azure": "node scripts/sync-azure-icons.mjs"
   },
   "devDependencies": {
