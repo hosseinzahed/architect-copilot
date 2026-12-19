@@ -1,0 +1,17 @@
+{
+  "name": "architect-copilot",
+  "owner": {
+    "name": "hosseinzahed"
+  },
+  "metadata": {
+    "description": "Marketplace for the architect-copilot plugin."
+  },
+  "plugins": [
+    {
+      "name": "architect-copilot",
+      "description": "A specialized software architecture agent that collaborates with you through an interactive canvas in the GitHub Copilot app.",
+      "version": "0.1.0",
+      "source": "./plugins/architect-copilot"
+    }
+  ]
+}

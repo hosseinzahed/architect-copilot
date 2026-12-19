@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "architect-copilot",
+  "version": "0.1.0",
+  "description": "A specialized software architecture agent that collaborates with you through an interactive canvas in the GitHub Copilot app.",
+  "author": {
+    "name": "hosseinzahed"
+  },
+  "repository": "https://github.com/hosseinzahed/architect-copilot",
+  "keywords": [
+    "architecture",
+    "agent",
+    "canvas"
+  ]
+}
