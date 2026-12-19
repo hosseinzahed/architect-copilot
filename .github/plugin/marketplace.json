@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "architect-copilot",
-      "description": "A specialized software architecture agent that collaborates with you through an interactive canvas in the GitHub Copilot app.",
-      "version": "0.1.0",
+      "description": "Architect: a general-purpose software architecture agent that designs with you in an interactive canvas - clarifying questions, cited research, editable draw.io diagrams with official provider icons, best-practice assessments and design docs. Ships the Azure provider pack (WAF + CAF) first.",
+      "version": "0.2.0",
       "source": "./plugins/architect-copilot"
     }
   ]

@@ -30,16 +30,23 @@ function log(message, level = "info") {
   joined?.log(`[architect-canvas] ${message}`, { level, ephemeral: level === "info" }).catch(() => undefined);
 }
 
-/** @param {string | undefined} [workingDirectory] */
-function getService(workingDirectory) {
+/**
+ * One design service per repository root. Version snapshots go to the session workspace
+ * (files/architect) once it is known; canvas rehydration can run before joinSession resolves.
+ * @param {string | undefined} [workingDirectory]
+ * @param {string | undefined} [workspacePath]
+ */
+function getService(workingDirectory, workspacePath) {
   if (workingDirectory) lastWorkingDirectory = workingDirectory;
   const root = resolveRepoRoot(workingDirectory ?? lastWorkingDirectory ?? process.cwd());
+  const workspace = workspacePath ?? joined?.workspacePath;
+  const scratchDir = workspace ? path.join(workspace, "files", "architect") : undefined;
   let service = services.get(root);
   if (!service) {
-    const workspace = joined?.workspacePath;
-    const store = new DesignStore({ root, scratchDir: workspace ? path.join(workspace, "files", "architect") : undefined });
-    service = createDesignService(store, getDefaultRegistry());
+    service = createDesignService(new DesignStore({ root, scratchDir }), getDefaultRegistry());
     services.set(root, service);
+  } else if (scratchDir && service.store.scratchDir !== scratchDir) {
+    service.store.scratchDir = scratchDir;
   }
   return service;
 }
@@ -73,7 +80,8 @@ const canvas = createCanvas({
   actions: declaration.actions.map((/** @type {{ name: string }} */ action) => ({ ...action, handler: actionHandler(action.name) })),
   open: async (ctx) => {
     try {
-      return await host.open({ instanceId: ctx.instanceId, service: getService(ctx.workingDirectory), session: ctx.session, input: ctx.input });
+      const service = getService(ctx.workingDirectory, ctx.session?.workspacePath);
+      return await host.open({ instanceId: ctx.instanceId, service, session: ctx.session, input: ctx.input });
     } catch (error) {
       throw toCanvasError(error);
     }
