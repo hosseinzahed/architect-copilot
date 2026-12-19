@@ -198,6 +198,23 @@ try {
     await page.waitForSelector("#banner", { state: "hidden" });
   });
 
+  await step("an edit still pending when the agent patches is rejected instead of undoing the patch", async () => {
+    if (useRealDrawio) return;
+    const xml = String(await inDrawio("window.currentXml()"));
+    const before = await service.getState(slug);
+    await page.waitForTimeout(1600);
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), xml.replace('label="Front Door"', 'label="Edge"'));
+    await service.patchDiagram(slug, before.version, [{ op: "add_node", node: { id: "bus", label: "Events", service: "Azure Service Bus", tier: "integration" } }]);
+    await page.waitForSelector("#toast.error:not([hidden])", { timeout: 10000 });
+    assert.match(String(await page.textContent("#toast")), /not saved/);
+    await page.waitForTimeout(1500);
+    const after = await service.getState(slug);
+    assert.equal(after.version, before.version + 1, "only the agent's patch created a version");
+    assert.ok(after.diagram.nodes.some((/** @type {any} */ n) => n.id === "bus"), "the agent's node is kept");
+    assert.ok(after.diagram.nodes.some((/** @type {any} */ n) => n.label === "Front Door"), "the stale edit was not applied");
+    assert.match((await inDrawio("window.lastLoad")).xml, /label="Events"/);
+  });
+
   await step("assessment tab shows pillar scores and highlights evidence nodes", async () => {
     await service.assess(slug);
     await page.click('[data-tab="assessment"]');

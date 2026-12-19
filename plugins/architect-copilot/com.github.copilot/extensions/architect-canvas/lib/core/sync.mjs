@@ -3,7 +3,7 @@
 // editor's XML with DOMParser and posts plain cells; this module is pure so it can be unit-tested.
 // Generated cells carry nodeId / groupId attributes (see drawio.mjs). Cells the user creates get a
 // model id derived from their label; `cellIds` remembers that mapping across saves.
-import { layoutPositionFromCell } from "./drawio.mjs";
+import { cellId, layoutPositionFromCell } from "./drawio.mjs";
 import { makeUniqueId, slugify, str } from "./util.mjs";
 
 /**
@@ -153,10 +153,26 @@ export function diffEditorCells(diagram, cells, options = {}) {
   const cellOfNode = new Map();
   /** @type {DiagramNode[]} */
   const newNodes = [];
-  for (const cell of cells) {
-    if (!cell.vertex || cell.id === "title" || isGroupCell(cell) || isEdgeLabel(cell) || cell.id === "0" || cell.id === "1") continue;
+  // draw.io copies <object> attributes when a shape is duplicated, so several cells can carry the
+  // same nodeId. Remembered mappings claim first, then the originally generated cell, then the
+  // first other cell; any further copy becomes a new node.
+  /** @param {EditorCell} cell */
+  const claimPriority = (cell) => {
+    if (cellIds[cell.id]?.kind === "node") return 0;
+    if (cell.attrs?.nodeId && cell.id === cellId("node", cell.attrs.nodeId)) return 1;
+    return 2;
+  };
+  /** @type {Set<string>} */
+  const claimed = new Set();
+  const nodeCells = cells
+    .filter((cell) => cell.vertex && cell.id !== "title" && !isGroupCell(cell) && !isEdgeLabel(cell) && cell.id !== "0" && cell.id !== "1")
+    .map((cell, index) => ({ cell, index }))
+    .sort((a, b) => claimPriority(a.cell) - claimPriority(b.cell) || a.index - b.index)
+    .map((entry) => entry.cell);
+  for (const cell of nodeCells) {
     const style = parseStyle(cell.style);
-    let nid = cell.attrs?.nodeId || (cellIds[cell.id]?.kind === "node" ? cellIds[cell.id].id : undefined);
+    const remembered = cellIds[cell.id]?.kind === "node" ? cellIds[cell.id].id : undefined;
+    let nid = remembered ?? (cell.attrs?.nodeId && !claimed.has(cell.attrs.nodeId) ? cell.attrs.nodeId : undefined);
     if (nid) usedNodeIds.add(nid);
     else {
       const label = labelText(cell.label ?? cell.attrs?.label);
@@ -167,6 +183,7 @@ export function diffEditorCells(diagram, cells, options = {}) {
       usedNodeIds.add(nid);
       cellIds[cell.id] = { kind: "node", id: nid };
     }
+    claimed.add(nid);
     nodeOfCell.set(cell.id, nid);
     cellOfNode.set(nid, cell);
     if (!diagram.nodes.some((n) => n.id === nid)) {

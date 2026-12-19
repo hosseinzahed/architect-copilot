@@ -31,6 +31,8 @@
     suppressUntil: 0,
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     saveTimer: undefined,
+    /** @type {{ xml: string, slug: string, version: number, key: string | null } | null} */
+    pendingSave: null,
     /** @type {Array<{ id: number, resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
     pendingExports: [],
     /** @type {Array<() => void>} */
@@ -253,6 +255,9 @@
     const version = editor.viewingVersion ?? design.version;
     const key = `${design.slug}:${version}:${highlightKey()}`;
     if (!force && key === editor.loadedKey) return;
+    // An edit captured against the diagram being replaced is saved against that diagram's own
+    // slug and version (the server rejects it as a conflict if the version moved on).
+    flushPendingSave();
     editor.loadedKey = key;
     const res = await get(`api/diagram${editor.viewingVersion != null ? `?version=${editor.viewingVersion}` : ""}`).catch((error) => {
       toast(error.message, { error: true });
@@ -388,27 +393,38 @@
 
   /** @param {string} xml */
   function onAutosave(xml) {
-    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !ui.slug) return;
+    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !ui.slug || editor.loadedVersion == null) return;
     clearTimeout(editor.saveTimer);
-    editor.saveTimer = setTimeout(() => void saveEdit(xml), SAVE_DEBOUNCE_MS);
+    editor.pendingSave = { xml, slug: ui.slug, version: editor.loadedVersion, key: editor.loadedKey };
+    editor.saveTimer = setTimeout(flushPendingSave, SAVE_DEBOUNCE_MS);
   }
 
-  /** @param {string} xml */
-  async function saveEdit(xml) {
-    const slug = ui.slug;
-    if (!slug || editor.loadedVersion == null) return;
+  function flushPendingSave() {
+    clearTimeout(editor.saveTimer);
+    const pending = editor.pendingSave;
+    editor.pendingSave = null;
+    if (pending) void saveEdit(pending);
+  }
+
+  /** @param {{ xml: string, slug: string, version: number, key: string | null }} edit */
+  async function saveEdit(edit) {
     try {
-      const cells = await parseCells(xml);
-      const res = await post("api/edit", { slug, baseVersion: editor.loadedVersion, cells, xml });
+      const cells = await parseCells(edit.xml);
+      const res = await post("api/edit", { slug: edit.slug, baseVersion: edit.version, cells, xml: edit.xml });
+      const stillShown = editor.loadedKey === edit.key;
       if (res.conflict) {
-        toast("The agent changed the diagram meanwhile. Reloaded the latest version; please redo your last edit.", { error: true });
-        await refresh();
-        await loadDiagram(true);
+        toast("Your last edit was not saved because the diagram changed meanwhile (the agent updated it). The latest version is shown; please redo the edit.", { error: true });
+        if (stillShown) {
+          await refresh();
+          await loadDiagram(true);
+        }
         return;
       }
       if (res.changed && res.structural) {
-        editor.loadedVersion = res.version;
-        editor.loadedKey = `${slug}:${res.version}:${highlightKey()}`;
+        if (stillShown) {
+          editor.loadedVersion = res.version;
+          editor.loadedKey = `${edit.slug}:${res.version}:${highlightKey()}`;
+        }
         toast(`Saved: ${(res.summary ?? []).slice(0, 3).join("; ")}`);
       }
     } catch (error) {

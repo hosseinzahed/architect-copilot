@@ -166,6 +166,23 @@ test("sync: moving a node into another container changes group membership", () =
   assert.ok(result.summary.some((l) => l.startsWith("app-vnet: + User")));
 });
 
+test("sync: a shape duplicated in draw.io becomes a new node and keeps the original in place", () => {
+  const cells = parseCells(generateDrawioXml(base, { registry }));
+  const api = cells.find((c) => c.attrs?.nodeId === "api");
+  const copy = { ...api, id: "dup-1", attrs: { ...api.attrs }, x: api.x + 300 };
+  const result = diffEditorCells(base, [...cells, copy], { registry });
+  assert.ok(result.structural);
+  assert.deepEqual(result.changes.added, ["API"]);
+  assert.deepEqual(result.changes.moved, []);
+  assert.deepEqual(result.diagram.layout?.nodes.api, base.layout?.nodes.api);
+  const added = result.diagram.nodes.find((n) => n.id === "api-2");
+  assert.deepEqual(added, { id: "api-2", label: "API", provider: "azure", iconId: "app-service", service: "Azure App Service", tier: "compute" });
+  assert.deepEqual(result.cellIds["dup-1"], { kind: "node", id: "api-2" });
+  // The copy listed before the original still maps to the new id on the next save.
+  const again = diffEditorCells(result.diagram, [copy, ...cells], { registry, cellIds: result.cellIds });
+  assert.equal(again.structural, false, again.summary.join("\n"));
+});
+
 test("sync helpers", () => {
   assert.equal(labelText("A<br>B&nbsp;&amp;&nbsp;<i>C</i>"), "A B & C");
   assert.deepEqual(mergeSummaries(["+ A", "Moved: X"], ["+ A", "- B", "Moved: Y, X"]), ["+ A", "- B", "Moved: X, Y"]);

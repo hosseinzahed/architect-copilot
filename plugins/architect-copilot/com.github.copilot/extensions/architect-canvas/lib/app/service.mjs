@@ -179,7 +179,7 @@ export function createDesignService(store, registry) {
     return d ? { nodes: d.nodes.length, connections: d.connections.length, groups: d.groups?.length ?? 0 } : null;
   }
 
-  return {
+  const service = {
     store,
     registry,
     renderXml,
@@ -511,19 +511,19 @@ export function createDesignService(store, registry) {
       const model = await load(slug);
       if (!model.diagram) throw new ServiceError("No diagram to edit yet");
       if (Number(edit.baseVersion) !== model.version) {
-        return { ok: false, conflict: true, version: model.version };
+        return { conflict: true, changed: false, version: model.version };
       }
       if (!Array.isArray(edit.cells)) throw new ServiceError("cells must be an array");
       const xml = typeof edit.xml === "string" && edit.xml.length < MAX_XML_BYTES && /^\s*<(mxfile|mxGraphModel)\b/.test(edit.xml) ? edit.xml : undefined;
       const result = diffEditorCells(model.diagram, edit.cells, { registry, cellIds: model.sync?.cellIds });
-      if (!result.changed) return { ok: true, changed: false, version: model.version };
+      if (!result.changed) return { changed: false, version: model.version };
       model.sync = { cellIds: result.cellIds };
       if (!result.structural) {
         await commitDiagram(model, result.diagram, { by: "user", summary: result.summary, xml, origin: edit.origin, bump: false });
-        return { ok: true, changed: true, structural: false, version: model.version, summary: result.summary };
+        return { changed: true, structural: false, version: model.version, summary: result.summary };
       }
       await commitDiagram(model, result.diagram, { by: "user", summary: result.summary, xml, origin: edit.origin });
-      return { ok: true, changed: true, structural: true, version: model.version, summary: result.summary };
+      return { changed: true, structural: true, version: model.version, summary: result.summary };
     },
 
     /**
@@ -635,6 +635,38 @@ export function createDesignService(store, registry) {
       return { count: policies.length, file: store.relative(file) };
     },
   };
+
+  // Every operation reads model.json, awaits other I/O and writes it back. Agent tool calls and
+  // canvas requests run concurrently in this process, so operations on the same design are
+  // serialized to avoid lost updates.
+  /** @type {Map<string, Promise<unknown>>} */
+  const queues = new Map();
+  /**
+   * @template T
+   * @param {string} key
+   * @param {() => Promise<T>} fn
+   * @returns {Promise<T>}
+   */
+  function serialized(key, fn) {
+    const previous = queues.get(key) ?? Promise.resolve();
+    const run = previous.then(fn);
+    const tail = run.catch(() => undefined);
+    queues.set(key, tail);
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+    return run;
+  }
+  const mutable = /** @type {Record<string, (...args: any[]) => Promise<unknown>>} */ (/** @type {unknown} */ (service));
+  for (const name of ["renderDiagram", "patchDiagram", "fixDiagram", "assess", "sequence", "applyUserEdit", "restoreVersion", "askQuestions", "answerQuestions", "approve"]) {
+    const operation = mutable[name];
+    mutable[name] = (slug, ...rest) => serialized(`design:${slug}`, () => operation(slug, ...rest));
+  }
+  const updateDesign = mutable.updateDesign;
+  mutable.updateDesign = (args, ...rest) => serialized(`design:${args?.slug}`, () => updateDesign(args, ...rest));
+  const createDesign = mutable.createDesign;
+  mutable.createDesign = (...args) => serialized("create", () => createDesign(...args));
+  return service;
 }
 
 /** @param {any} diagram */

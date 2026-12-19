@@ -103,8 +103,22 @@ function sendJson(res, status, body) {
  * @param {string[]} body
  */
 export function canvasMessage(headline, design, body) {
-  const ref = `Design: ${design.title ?? design.slug} (slug \`${design.slug}\`${design.version != null ? `, version ${design.version}` : ""})`;
+  const ref = `Design: ${oneLine(design.title ?? design.slug, 200)} (slug \`${design.slug}\`${design.version != null ? `, version ${design.version}` : ""})`;
   return ["[Canvas] " + headline, ref, "", ...body].join("\n").trim();
+}
+
+/**
+ * A value from the canvas or model (labels, service names, ids, titles) collapsed to one line so it
+ * cannot add unquoted lines to a message for the agent.
+ * @param {unknown} value
+ * @param {number} [max]
+ */
+export function oneLine(value, max = 120) {
+  return str(value)
+    .replace(/[\s\u2028\u2029]+/g, " ")
+    .replace(/`/g, "'")
+    .slice(0, max)
+    .trim();
 }
 
 /**
@@ -266,7 +280,7 @@ export class CanvasInstance {
       }
       const body = await readJson(req);
       const result = await this.handlePost(route, body);
-      sendJson(res, 200, { ok: true, ...result });
+      sendJson(res, 200, { ...result, ok: true });
       return;
     }
     res.writeHead(405).end();
@@ -395,7 +409,7 @@ export class CanvasInstance {
         const lines = round.questions.map((/** @type {any} */ q, /** @type {number} */ i) => {
           const answer = round.answers[q.id];
           const text = Array.isArray(answer) ? answer.join("; ") : (answer ?? "(no answer)");
-          return `${i + 1}. ${q.question}\n${quote(text)}`;
+          return `${i + 1}. ${oneLine(q.question, 500)}\n${quote(text)}`;
         });
         await this.sendToAgent(
           canvasMessage("The user answered the clarifying questions in the architect canvas.", { title, slug }, [
@@ -436,7 +450,7 @@ export class CanvasInstance {
   async handleUserAction(slug, action, body) {
     const ref = await this.designRef(slug);
     /** @param {any} n */
-    const describeNode = (n) => `- ${str(n.label) || str(n.id)}${n.service ? ` (${str(n.service)})` : ""}${n.id ? ` [id: ${str(n.id)}]` : ""}`;
+    const describeNode = (n) => `- ${oneLine(n.label) || oneLine(n.id)}${n.service ? ` (${oneLine(n.service)})` : ""}${n.id ? ` [id: ${oneLine(n.id, 80)}]` : ""}`;
     switch (action) {
       case "approve": {
         const result = await this.service.approve(slug);
@@ -486,7 +500,7 @@ export class CanvasInstance {
         if (edits.length === 0) throw new CanvasActionError("bad_request", "There are no unreviewed edits");
         await this.sendToAgent(
           canvasMessage("The user edited the diagram in the canvas and asked you to review the edits.", ref, [
-            ...edits.map((/** @type {string} */ l) => `- ${l}`),
+            ...edits.map((/** @type {string} */ l) => `- ${oneLine(l, 300)}`),
             "",
             "Call architect_get_state, check the edited design against the requirements and frameworks, and propose or apply fixes.",
           ]),
