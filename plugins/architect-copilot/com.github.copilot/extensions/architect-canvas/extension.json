@@ -1,0 +1,744 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "architect",
+      "displayName": "Architect",
+      "description": "Architecture workspace for a design in docs/architecture/<slug>/: editable draw.io diagram with official provider icons, clarifying-question form, assessment, design document, sequence diagram and governance policies.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id from architect_create_design. Omit to show the design list."
+          },
+          "tab": {
+            "type": "string",
+            "enum": [
+              "diagram",
+              "questions",
+              "assessment",
+              "design",
+              "sequence",
+              "policies"
+            ]
+          }
+        }
+      },
+      "actions": [
+        {
+          "name": "ask_questions",
+          "description": "Show 2-5 clarifying questions as a form in the canvas (choice, multi-choice or free text). Returns immediately: end your turn after calling it. The answers arrive later as a user message starting with [Canvas].",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+              },
+              "intro": {
+                "type": "string",
+                "description": "One sentence explaining why you ask."
+              },
+              "questions": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Stable id, e.g. 'scale'."
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "choice",
+                        "multi",
+                        "text"
+                      ],
+                      "description": "choice = one option, multi = several options, text = free text."
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "2-12 options for choice and multi questions."
+                    },
+                    "allowOther": {
+                      "type": "boolean",
+                      "description": "Let the user type an answer that is not in the options."
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "Defaults to true."
+                    },
+                    "placeholder": {
+                      "type": "string"
+                    },
+                    "help": {
+                      "type": "string",
+                      "description": "Why you ask; shown under the question."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "question",
+                    "type"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "slug",
+              "questions"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Switch the canvas to a design and/or tab (diagram, questions, assessment, design, sequence, policies).",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+              },
+              "tab": {
+                "type": "string",
+                "enum": [
+                  "diagram",
+                  "questions",
+                  "assessment",
+                  "design",
+                  "sequence",
+                  "policies"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "name": "highlight_nodes",
+          "description": "Highlight nodes in the diagram (for example the evidence nodes of a finding) with an optional message banner.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "nodeIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nodeIds"
+            ]
+          }
+        },
+        {
+          "name": "get_selection",
+          "description": "Return the nodes, connections and groups the user currently has selected in the diagram editor.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "export",
+          "description": "Export the current diagram through the draw.io editor and write it next to the design: png (architecture.png), svg (architecture.svg) or xmlsvg (architecture.drawio.svg, an editable SVG that renders on GitHub). Returns the file path.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "type": "string",
+                "enum": [
+                  "png",
+                  "svg",
+                  "xmlsvg"
+                ]
+              }
+            },
+            "required": [
+              "format"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "architect_create_design",
+      "description": "Create (or resume) an architecture design in docs/architecture/<slug>/ with its source (GitHub issue or prompt), target platforms and requirements. Returns the slug. If a design already exists for the same issue it is resumed instead of duplicated. Call this before opening the architect canvas.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Short design title."
+          },
+          "slug": {
+            "type": "string",
+            "description": "Optional explicit slug (lowercase letters, digits, hyphens). Derived from the title when omitted."
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Target platforms, e.g. ['azure']. Leave empty when not yet known."
+          },
+          "source": {
+            "type": "object",
+            "description": "Where the request came from. For issues pass repo ('owner/name'), number, url and title.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "issue",
+                  "prompt"
+                ]
+              },
+              "repo": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "url": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "description": "Original prompt text (prompt source)."
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "requirements": {
+            "type": "object",
+            "description": "Requirements extracted from the prompt or issue.",
+            "properties": {
+              "functional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nonFunctional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Scale, availability, RTO/RPO, latency, compliance, data residency, budget."
+              },
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assumptions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "summary": {
+            "type": "string",
+            "description": "One-paragraph problem statement."
+          }
+        },
+        "required": [
+          "title"
+        ]
+      }
+    },
+    {
+      "name": "architect_update_design",
+      "description": "Update design metadata: title, summary, status (draft, clarifying, designed, approved, published), platforms, requirements, research citations ([{title, url}], merged by URL) or publish info (branch, prUrl, commentUrl).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "clarifying",
+              "designed",
+              "approved",
+              "published"
+            ]
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requirements": {
+            "type": "object",
+            "description": "Requirements extracted from the prompt or issue.",
+            "properties": {
+              "functional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nonFunctional": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Scale, availability, RTO/RPO, latency, compliance, data residency, budget."
+              },
+              "constraints": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "assumptions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "url"
+              ]
+            }
+          },
+          "source": {
+            "type": "object",
+            "description": "Where the request came from. For issues pass repo ('owner/name'), number, url and title.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "issue",
+                  "prompt"
+                ]
+              },
+              "repo": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "url": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string",
+                "description": "Original prompt text (prompt source)."
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "publish": {
+            "type": "object",
+            "properties": {
+              "branch": {
+                "type": "string"
+              },
+              "prUrl": {
+                "type": "string"
+              },
+              "commentUrl": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
+      "name": "architect_get_state",
+      "description": "Read a design: status, version, requirements, clarification answers, the structural diagram, edits the user made in the canvas since your last version (userEdits), enabled governance policies, the latest assessment summary and which files exist. Call it before patching and whenever the user mentions canvas changes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "includeDiagram": {
+            "type": "boolean",
+            "description": "Include the diagram JSON (default true)."
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      },
+      "skipPermission": true
+    },
+    {
+      "name": "architect_render_diagram",
+      "description": "Render a complete architecture diagram from structural JSON (nodes, connections, groups; no styling). The extension repairs, lays out and renders draw.io XML with official provider icons, writes architecture.drawio and model.json, shows it in the canvas and returns validation issues. Use for the first design or a deliberate rebuild; use architect_patch_diagram for changes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "diagram": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Diagram title."
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Unique node id (stable across refinements)."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "Short display label, at most 4 words."
+                    },
+                    "provider": {
+                      "type": "string",
+                      "description": "Provider pack id that owns the icon, for example 'azure' or 'generic'. Call architect_list_providers for the available packs. Omit for plain components."
+                    },
+                    "service": {
+                      "type": "string",
+                      "description": "Canonical service or product name, for example 'Azure App Service'."
+                    },
+                    "iconId": {
+                      "type": "string",
+                      "description": "Icon id from the provider pack catalog (exact kebab-case)."
+                    },
+                    "iconUrl": {
+                      "type": "string",
+                      "description": "Only for icons missing from the pack catalog: an https://app.diagrams.net/img/lib/... URL returned by the draw.io MCP search_shapes tool."
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "client",
+                        "edge",
+                        "compute",
+                        "integration",
+                        "ai",
+                        "data",
+                        "storage",
+                        "security",
+                        "monitoring",
+                        "observability",
+                        "devops",
+                        "support"
+                      ],
+                      "description": "Architectural tier; controls the vertical band."
+                    },
+                    "properties": {
+                      "type": "object",
+                      "description": "Optional facts such as name, sku, region, zones. String values only.",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "tier"
+                  ]
+                },
+                "description": "Nodes ordered left-to-right along the main data flow."
+              },
+              "connections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "description": "Source node id (request or data origin)."
+                    },
+                    "to": {
+                      "type": "string",
+                      "description": "Target node id."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "Optional short label, at most 3 words (e.g. HTTPS, Events)."
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                }
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "description": "Group type from the generic or provider pack vocabulary (e.g. zone, network, region, vnet, subnet, subscription, resource-group)."
+                    },
+                    "children": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Node ids; a node belongs to at most one group."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "children"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "title",
+              "nodes",
+              "connections"
+            ]
+          },
+          "keepLayout": {
+            "type": "boolean",
+            "description": "Keep positions of nodes whose ids already exist (default false)."
+          }
+        },
+        "required": [
+          "slug",
+          "diagram"
+        ]
+      }
+    },
+    {
+      "name": "architect_patch_diagram",
+      "description": "Change the current diagram with patch operations (add/remove/update node, connection or group) instead of re-rendering. Pass baseVersion = the version from architect_get_state; a mismatch means the user edited the diagram and you must re-read it. Unchanged nodes keep their positions. No-op patches are rejected.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "baseVersion": {
+            "type": "integer",
+            "description": "Design version the patch is based on."
+          },
+          "operations": {
+            "type": "array",
+            "description": "Small set of edits. Do not repeat unchanged items.",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "add_node",
+                    "remove_node",
+                    "update_node",
+                    "add_connection",
+                    "remove_connection",
+                    "update_connection",
+                    "add_group",
+                    "remove_group",
+                    "update_group"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Target node or group id for update/remove operations."
+                },
+                "index": {
+                  "type": "integer",
+                  "description": "Target connection index for update/remove_connection."
+                },
+                "node": {
+                  "type": "object",
+                  "description": "Node payload (same fields as diagram nodes)."
+                },
+                "connection": {
+                  "type": "object",
+                  "description": "Connection payload: from, to, label."
+                },
+                "group": {
+                  "type": "object",
+                  "description": "Group payload: id, label, type, children."
+                }
+              },
+              "required": [
+                "op"
+              ]
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "baseVersion",
+          "operations"
+        ]
+      }
+    },
+    {
+      "name": "architect_fix_diagram",
+      "description": "Deterministically repair the diagram (duplicate ids, invalid tiers, unknown icons, dangling or duplicate edges, clients bypassing the edge, group types) and recompute a clean layout. User-moved positions are reset.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional note about what looked wrong."
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
+      "name": "architect_assess",
+      "description": "Assess the design: schema and icon validation, generic security baseline, governance policies, pillar scores (Azure: Well-Architected Framework) and platform checks (Azure: Cloud Adoption Framework design areas, CAF naming). Writes assessment.md, updates the canvas Assessment tab and returns failures and warnings with evidence nodes and Microsoft Learn references.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "focus": {
+            "type": "string",
+            "description": "Optional focus, e.g. 'security' or 'cost'."
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
+      "name": "architect_sequence",
+      "description": "Generate a Mermaid sequence diagram from the diagram's connections (entry points first, at most 10 participants) and write sequence.md.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Design id (folder name under docs/architecture/), e.g. 'orders-api'."
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
+      "name": "architect_list_designs",
+      "description": "List the architecture designs in this repository (slug, title, status, version, source issue) to resume work.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "skipPermission": true
+    },
+    {
+      "name": "architect_list_providers",
+      "description": "List provider packs (v1: azure, generic) with their frameworks, group types, research sources and curated icon ids, plus tiers, capabilities and supported node properties. Pass query (and optionally provider) to search the full icon catalog, e.g. query='private dns'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Restrict an icon search to one pack, e.g. 'azure'."
+          },
+          "query": {
+            "type": "string",
+            "description": "Icon search terms."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum icon results (default 25)."
+          },
+          "curatedOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "skipPermission": true
+    }
+  ]
+}
