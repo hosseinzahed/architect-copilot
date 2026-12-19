@@ -514,6 +514,13 @@ export class CanvasInstance {
         this.highlight = null;
         this.broadcast("changed", { slug, kinds: ["highlight"] });
         return {};
+      case "highlight":
+        return await this.invokeAction("highlight_nodes", { slug, nodeIds: body.nodeIds, message: body.message });
+      case "export": {
+        const format = ["png", "svg", "xmlsvg"].includes(body.format) ? body.format : null;
+        if (!format) throw new CanvasActionError("bad_request", "format must be png, svg or xmlsvg");
+        return await this.service.writeExport(slug, format, str(body.data));
+      }
       default:
         throw new CanvasActionError("bad_request", `Unknown action ${action}`);
     }

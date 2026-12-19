@@ -309,3 +309,50 @@ test("mxfile wrapper and share URL round-trip", () => {
   const data = decodeURIComponent(url.slice("https://app.diagrams.net/#R".length));
   assert.equal(decodeURIComponent(inflateRawSync(Buffer.from(data, "base64")).toString("utf8")), xml);
 });
+
+test("ungrouped nodes around a wide group never overlap and keep their semantic order", () => {
+  const data = {
+    title: "RAG",
+    nodes: [
+      { id: "user", label: "User", tier: "client" },
+      { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+      { id: "chat", label: "Chat API", service: "Azure App Service", tier: "compute" },
+      { id: "ingest", label: "Ingest", service: "Azure Functions", tier: "compute" },
+      { id: "blob", label: "Documents", service: "Azure Blob Storage", tier: "storage" },
+      { id: "search", label: "Search", service: "Azure AI Search", tier: "ai" },
+      { id: "kv", label: "Key Vault", service: "Azure Key Vault", tier: "security" },
+      { id: "entra", label: "Entra ID", service: "Microsoft Entra ID", tier: "security" },
+      { id: "mon", label: "App Insights", service: "Application Insights", tier: "monitoring" },
+    ],
+    connections: [
+      { from: "user", to: "fd" },
+      { from: "fd", to: "chat" },
+      { from: "blob", to: "ingest" },
+      { from: "ingest", to: "search" },
+      { from: "chat", to: "search" },
+      { from: "chat", to: "kv" },
+      { from: "chat", to: "mon" },
+      { from: "user", to: "entra" },
+    ],
+    groups: [{ id: "vnet", label: "app-vnet", type: "vnet", children: ["chat", "ingest", "blob", "search"] }],
+  };
+  const layout = computeLayout(data, registry);
+  const ids = Object.keys(layout.absPositions);
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = layout.absPositions[ids[i]];
+      const b = layout.absPositions[ids[j]];
+      const overlap = a.x < b.x + 140 && a.x + 140 > b.x && a.y < b.y + 74 && a.y + 74 > b.y;
+      assert.ok(!overlap, `${ids[i]} overlaps ${ids[j]}`);
+    }
+  }
+  const box = layout.groupBounds.vnet;
+  assert.ok(layout.absPositions.user.y + 74 <= box.y, "the caller stays above the group");
+  assert.ok(layout.absPositions.fd.y + 74 <= box.y, "the edge service stays above the group");
+  assert.ok(layout.absPositions.kv.y < layout.absPositions.mon.y, "security above monitoring");
+  for (const id of ["kv", "entra", "mon"]) {
+    const p = layout.absPositions[id];
+    const inside = p.x < box.x + box.w && p.x + 140 > box.x && p.y < box.y + box.h && p.y + 74 > box.y;
+    assert.ok(!inside, `${id} is outside the group box`);
+  }
+});

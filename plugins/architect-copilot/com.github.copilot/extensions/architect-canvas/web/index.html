@@ -1,1 +1,143 @@
-<!doctype html><title>stub</title>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Architect</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="vendor/marked.umd.js" defer></script>
+    <script src="vendor/purify.min.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <label class="visually-hidden" for="design-select">Design</label>
+      <select id="design-select" title="Design"></select>
+      <span id="status-badge" class="badge" hidden></span>
+      <span id="version-label" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="btn-changes" type="button" class="needs-design" title="Describe a change for the agent">Request changes</button>
+      <button id="btn-approve" type="button" class="needs-diagram primary" title="Approve this version of the design">Approve</button>
+      <button id="btn-publish" type="button" class="needs-diagram" title="Ask the agent to export, commit, open a pull request and comment on the issue">Publish</button>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Architect views">
+      <button type="button" role="tab" data-tab="diagram">Diagram</button>
+      <button type="button" role="tab" data-tab="questions">Questions <span class="count" id="questions-count" hidden></span></button>
+      <button type="button" role="tab" data-tab="assessment">Assessment <span class="count" id="assessment-count" hidden></span></button>
+      <button type="button" role="tab" data-tab="design">Design</button>
+      <button type="button" role="tab" data-tab="sequence">Sequence</button>
+      <button type="button" role="tab" data-tab="policies">Policies</button>
+    </nav>
+
+    <div id="banner" class="banner" hidden>
+      <span id="banner-text"></span>
+      <span class="spacer"></span>
+      <span id="banner-actions"></span>
+    </div>
+
+    <main>
+      <section id="home" class="panel" hidden>
+        <h1>Architect</h1>
+        <p class="muted">
+          Ask the architect agent to design a system from a prompt or a GitHub issue. Designs are saved in
+          <code>docs/architecture/&lt;slug&gt;/</code> and open here.
+        </p>
+        <div id="design-list" class="cards"></div>
+      </section>
+
+      <section id="tab-diagram" class="tab-panel" role="tabpanel" hidden>
+        <div class="toolbar">
+          <label class="visually-hidden" for="version-select">Version</label>
+          <select id="version-select" title="Version history"></select>
+          <span class="sep"></span>
+          <button type="button" id="btn-explain" class="needs-diagram" title="Ask the agent to explain the selected components">Explain selection</button>
+          <button type="button" id="btn-replace" class="needs-diagram" title="Ask the agent to replace the selected components">Replace…</button>
+          <button type="button" id="btn-review" class="needs-diagram" title="Ask the agent to review your edits" hidden>Review my edits</button>
+          <span class="sep"></span>
+          <button type="button" id="btn-fix" class="needs-diagram" title="Repair the diagram and recompute the layout">Fix layout</button>
+          <button type="button" id="btn-reassess" class="needs-diagram" title="Re-run the assessment">Re-assess</button>
+          <details class="menu needs-diagram">
+            <summary>Export</summary>
+            <div class="menu-items">
+              <button type="button" data-export="xmlsvg">Editable SVG (.drawio.svg)</button>
+              <button type="button" data-export="png">PNG</button>
+              <button type="button" data-export="svg">SVG</button>
+            </div>
+          </details>
+          <button type="button" id="btn-open-drawio" class="needs-diagram" title="Open a copy in the draw.io web editor">Open in draw.io</button>
+        </div>
+        <div id="version-notice" class="notice" hidden></div>
+        <div class="editor-wrap">
+          <iframe id="drawio" title="Diagram editor" allow="clipboard-read; clipboard-write"></iframe>
+          <div id="diagram-empty" class="empty" hidden>
+            <p>No diagram yet. The agent renders one after clarifying and researching the requirements.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-questions" class="tab-panel panel" role="tabpanel" hidden>
+        <div id="questions"></div>
+      </section>
+
+      <section id="tab-assessment" class="tab-panel panel" role="tabpanel" hidden>
+        <div class="panel-actions">
+          <button type="button" id="btn-reassess-2" class="needs-diagram">Re-assess</button>
+          <label><input type="checkbox" id="show-pass" /> Show passed checks</label>
+        </div>
+        <div id="assessment"></div>
+      </section>
+
+      <section id="tab-design" class="tab-panel panel" role="tabpanel" hidden>
+        <div id="overview"></div>
+        <article id="design-doc" class="markdown"></article>
+      </section>
+
+      <section id="tab-sequence" class="tab-panel panel" role="tabpanel" hidden>
+        <div class="panel-actions">
+          <button type="button" id="btn-sequence" class="needs-diagram">Generate from diagram</button>
+        </div>
+        <article id="sequence-doc" class="markdown"></article>
+      </section>
+
+      <section id="tab-policies" class="tab-panel panel" role="tabpanel" hidden>
+        <p class="muted">
+          Team-wide governance rules in <code>docs/architecture/policies.json</code>. The agent honors enabled policies;
+          policies with forbidden or required terms are also checked automatically during assessment.
+        </p>
+        <table class="policies">
+          <thead>
+            <tr>
+              <th>On</th>
+              <th>Category</th>
+              <th>Rule</th>
+              <th title="Comma-separated icon ids or service names that must not appear">Forbid</th>
+              <th title="Comma-separated icon ids or service names that must appear">Require</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="policy-rows"></tbody>
+        </table>
+        <div class="panel-actions">
+          <button type="button" id="btn-add-policy">Add policy</button>
+          <button type="button" id="btn-save-policies" class="primary">Save policies</button>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="prompt-dialog">
+      <form method="dialog">
+        <h2 id="prompt-title"></h2>
+        <p id="prompt-help" class="muted"></p>
+        <textarea id="prompt-text" rows="5"></textarea>
+        <div class="dialog-actions">
+          <button value="cancel" type="submit">Cancel</button>
+          <button value="ok" type="submit" class="primary">Send to agent</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

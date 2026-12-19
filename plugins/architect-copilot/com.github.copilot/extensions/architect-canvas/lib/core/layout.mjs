@@ -362,6 +362,33 @@ export function computeLayout(diagram, registry = {}) {
   };
   recomputeGroupBounds();
 
+  /** @param {string} id @param {Point} pos */
+  const collidesWithOtherNode = (id, pos) => nodes.some((n) => n.id !== id && absPos.has(n.id) && overlaps(pos, /** @type {Point} */ (absPos.get(n.id))));
+  /** @param {Point} pos @param {Rect} gb */
+  const insideBox = (pos, gb) => pos.x + NODE_W > gb.x && pos.x < gb.x + gb.w && pos.y + NODE_FOOTPRINT_H > gb.y && pos.y < gb.y + gb.h;
+
+  // Step 5a: ungrouped nodes at or above a group's first row (callers, edge services) stay on top;
+  // move the group below them instead of pushing them under the group.
+  for (const g of [...groups].sort((a, b) => (gBounds.get(a.id)?.y ?? 0) - (gBounds.get(b.id)?.y ?? 0))) {
+    const gb = gBounds.get(g.id);
+    if (!gb) continue;
+    const topMemberY = Math.min(...g.children.map((id) => absPos.get(id)?.y ?? Infinity));
+    let required = gb.y;
+    for (const n of nodes) {
+      const pos = absPos.get(n.id);
+      if (!pos || n2g.has(n.id) || !insideBox(pos, gb) || pos.y > topMemberY) continue;
+      required = Math.max(required, pos.y + NODE_FOOTPRINT_H + GROUP_SEP);
+    }
+    const delta = required - gb.y;
+    if (delta <= 0) continue;
+    for (const cid of g.children) {
+      const p = absPos.get(cid);
+      if (p) p.y += delta;
+    }
+    recomputeGroupBounds();
+  }
+
+  // Step 5b: push overlapping groups apart (lower group moves down).
   for (let pass = 0; pass < 15; pass++) {
     let changed = false;
     const gIds = [...gBounds.keys()].sort((a, b) => (gBounds.get(a)?.y ?? 0) - (gBounds.get(b)?.y ?? 0));
@@ -387,15 +414,68 @@ export function computeLayout(diagram, registry = {}) {
     if (!changed) break;
   }
 
-  // Step 5c: push ungrouped nodes out of group boxes.
+  // Step 5c: push remaining ungrouped nodes below group boxes, clear of every other node.
+  /** @type {Map<string, { originalY: number, firstPushY: number }>} */
+  const pushed = new Map();
   for (const n of nodes) {
     if (n2g.has(n.id)) continue;
     const pos = absPos.get(n.id);
     if (!pos) continue;
-    for (const gb of gBounds.values()) {
-      const inX = pos.x + NODE_W > gb.x && pos.x < gb.x + gb.w;
-      const inY = pos.y + NODE_FOOTPRINT_H > gb.y && pos.y < gb.y + gb.h;
-      if (inX && inY) pos.y = gb.y + gb.h + GROUP_SEP;
+    const originalY = pos.y;
+    let firstPushY = Infinity;
+    let moved = true;
+    for (let guard = 0; moved && guard < 50; guard++) {
+      moved = false;
+      for (const gb of gBounds.values()) {
+        if (insideBox(pos, gb)) {
+          pos.y = gb.y + gb.h + GROUP_SEP;
+          firstPushY = Math.min(firstPushY, pos.y);
+          moved = true;
+        }
+      }
+      if (!moved && collidesWithOtherNode(n.id, pos)) {
+        pos.y += NODE_FOOTPRINT_H + V_GAP;
+        moved = true;
+      }
+    }
+    if (pos.y !== originalY) pushed.set(n.id, { originalY, firstPushY: Number.isFinite(firstPushY) ? firstPushY : pos.y });
+  }
+
+  // Step 5d: pushing can invert the semantic order within a column (e.g. security below
+  // monitoring). Re-stack the ungrouped nodes at or below the first pushed node in each column.
+  if (pushed.size > 0) {
+    /** @type {Map<number, string[]>} */
+    const columns = new Map();
+    for (const id of pushed.keys()) {
+      const x = /** @type {Point} */ (absPos.get(id)).x;
+      columns.set(x, [...(columns.get(x) ?? []), id]);
+    }
+    for (const [x, ids] of columns) {
+      const startY = Math.min(...ids.map((id) => /** @type {{ firstPushY: number }} */ (pushed.get(id)).firstPushY));
+      const stack = nodes
+        .filter((n) => !n2g.has(n.id) && absPos.get(n.id)?.x === x && /** @type {Point} */ (absPos.get(n.id)).y >= startY - GROUP_SEP && !fixedNodeIds.has(n.id))
+        .map((n) => n.id)
+        .sort(
+          (a, b) =>
+            (semanticOrder.get(a) ?? 999) - (semanticOrder.get(b) ?? 999) ||
+            (pushed.get(a)?.originalY ?? /** @type {Point} */ (absPos.get(a)).y) - (pushed.get(b)?.originalY ?? /** @type {Point} */ (absPos.get(b)).y),
+        );
+      if (stack.length < 2) continue;
+      const inStack = new Set(stack);
+      let y = startY;
+      for (const id of stack) {
+        const pos = /** @type {Point} */ (absPos.get(id));
+        pos.y = y;
+        for (let guard = 0; guard < 50; guard++) {
+          const blocked =
+            [...gBounds.values()].some((gb) => insideBox(pos, gb)) ||
+            nodes.some((n) => !inStack.has(n.id) && absPos.has(n.id) && overlaps(pos, /** @type {Point} */ (absPos.get(n.id))));
+          if (!blocked) break;
+          pos.y += NODE_FOOTPRINT_H + V_GAP;
+        }
+        inStack.delete(id);
+        y = pos.y + NODE_FOOTPRINT_H + V_GAP;
+      }
     }
   }
   recomputeGroupBounds();

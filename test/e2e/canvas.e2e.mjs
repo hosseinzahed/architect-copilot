@@ -1,0 +1,314 @@
+// @ts-check
+// Browser end-to-end check of the canvas page (opt-in; not part of `npm test`).
+//
+//   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core CHROME=/usr/bin/google-chrome node test/e2e/canvas.e2e.mjs
+//
+// The page runs against a real design service and canvas server. Requests to embed.diagrams.net are
+// answered by a stub that implements the draw.io embed JSON protocol (configure → init → load →
+// autosave / export), so the test runs offline. Set DRAWIO=real to use the real editor instead
+// (needs network access; diagrams.net rejects HeadlessChrome user agents, so the UA is overridden).
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { EXT_DIR } from "../helpers.mjs";
+
+const { DesignStore } = await import(path.join(EXT_DIR, "lib/app/store.mjs"));
+const { createDesignService } = await import(path.join(EXT_DIR, "lib/app/service.mjs"));
+const { CanvasHost } = await import(path.join(EXT_DIR, "lib/app/canvas.mjs"));
+const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
+
+const playwrightPath = process.env.PLAYWRIGHT_CORE ?? "playwright-core";
+const { chromium } = await import(playwrightPath.startsWith("/") ? path.join(playwrightPath, "index.mjs") : playwrightPath);
+const useRealDrawio = process.env.DRAWIO === "real";
+const SCREENSHOTS = process.env.SCREENSHOTS ?? path.join(os.tmpdir(), "architect-e2e");
+
+const STUB = `<!doctype html><html><body style="font:12px sans-serif">draw.io stub<pre id="log"></pre><script>
+  let xml = null;
+  window.loads = 0;
+  window.lastLoad = null;
+  window.exports = [];
+  const send = (m) => parent.postMessage(JSON.stringify(m), "*");
+  const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  addEventListener("message", (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.action === "configure") send({ event: "init" });
+    if (msg.action === "load") { xml = msg.xml; window.loads++; window.lastLoad = msg; send({ event: "load", xml }); }
+    if (msg.action === "export") {
+      window.exports.push(msg);
+      let data;
+      if (msg.format === "json") data = { version: 1, pages: [{ cells: [{ id: "c1", vertex: true, value: "Orders API", metadata: { nodeId: "api", service: "Azure Container Apps", label: "Orders API" } }] }] };
+      else if (msg.format === "png") data = PNG;
+      else data = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" content="&lt;mxfile/&gt;"/>');
+      send({ event: "export", format: msg.format === "xmlsvg" ? "svg" : msg.format, data, message: msg });
+    }
+  });
+  window.simulateEdit = (next) => { xml = next; send({ event: "autosave", xml: next }); };
+  window.currentXml = () => xml;
+  send({ event: "configure" });
+</script></body></html>`;
+
+const DIAGRAM = {
+  title: "Orders",
+  nodes: [
+    { id: "user", label: "Customer", tier: "client" },
+    { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+    { id: "api", label: "Orders API", service: "Azure Container Apps", tier: "compute" },
+    { id: "db", label: "Orders DB", service: "Azure Cosmos DB", tier: "data" },
+    { id: "kv", label: "Key Vault", service: "Azure Key Vault", tier: "security" },
+  ],
+  connections: [
+    { from: "user", to: "fd", label: "HTTPS" },
+    { from: "fd", to: "api" },
+    { from: "api", to: "db" },
+    { from: "api", to: "kv" },
+  ],
+  groups: [{ id: "vnet", label: "spoke-vnet", type: "vnet", children: ["api", "db"] }],
+};
+
+/**
+ * @param {() => Promise<boolean> | boolean} predicate
+ * @param {string} what
+ */
+async function until(predicate, what, timeout = 10000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (await predicate()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+const root = await mkdtemp(path.join(os.tmpdir(), "architect-e2e-"));
+await mkdir(path.join(root, ".git"));
+await mkdir(SCREENSHOTS, { recursive: true });
+const service = createDesignService(new DesignStore({ root, scratchDir: path.join(root, ".scratch") }), getDefaultRegistry());
+/** @type {string[]} */
+const sent = [];
+const host = new CanvasHost({ webDir: path.join(EXT_DIR, "web"), log: (m) => process.stderr.write(`[canvas] ${m}\n`) });
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true });
+/** @type {string[]} */
+const consoleErrors = [];
+let passed = 0;
+/**
+ * @param {string} name
+ * @param {() => Promise<void>} fn
+ */
+async function step(name, fn) {
+  await fn();
+  passed++;
+  process.stdout.write(`ok - ${name}\n`);
+}
+
+try {
+  const { slug } = await service.createDesign({
+    title: "Orders platform",
+    platforms: ["azure"],
+    source: { type: "issue", repo: "acme/shop", number: 7, url: "https://github.com/acme/shop/issues/7", title: "Orders" },
+  });
+  await service.renderDiagram(slug, DIAGRAM);
+  await service.askQuestions(slug, {
+    intro: "Two gaps before I design.",
+    questions: [
+      { id: "scale", question: "Expected peak load?", type: "choice", options: ["< 100 rps", "100-1000 rps", "> 1000 rps"] },
+      { id: "regions", question: "Regions?", type: "multi", options: ["West Europe", "North Europe", "East US"], allowOther: true },
+    ],
+  });
+  const session = { send: async (/** @type {{ prompt: string }} */ o) => void sent.push(o.prompt) };
+  const { url } = await host.open({ instanceId: "e2e", service, session, input: { slug } });
+  const instance = /** @type {any} */ (host.get("e2e"));
+
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+  });
+  if (!useRealDrawio) await context.route("https://embed.diagrams.net/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: STUB }));
+  const page = await context.newPage();
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
+  page.on("pageerror", (error) => consoleErrors.push(String(error)));
+  /** @type {string[]} */
+  const notFound = [];
+  page.on("response", (res) => {
+    if (res.status() >= 400) notFound.push(`${res.status()} ${res.url()}`);
+  });
+  await page.goto(url);
+  const drawio = () => page.frames().find((f) => f.url().startsWith("https://embed.diagrams.net/"));
+  /** @param {string} expr */
+  const inDrawio = (expr) => /** @type {Promise<any>} */ (drawio()?.evaluate(expr) ?? Promise.resolve(undefined));
+
+  await step("page loads with the design, status and tabs", async () => {
+    await page.waitForSelector("#status-badge:not([hidden])");
+    assert.equal(await page.textContent("#status-badge"), "designed");
+    assert.equal(await page.inputValue("#design-select"), slug);
+    assert.equal(await page.textContent("#questions-count"), "2");
+  });
+
+  await step("draw.io editor is embedded with the protocol URL and receives the diagram", async () => {
+    await until(() => Boolean(drawio()), "draw.io frame");
+    const src = await page.getAttribute("#drawio", "src");
+    assert.match(String(src), /^https:\/\/embed\.diagrams\.net\/\?embed=1&proto=json&spin=1&configure=1&noExitBtn=1&saveAndExit=0&noSaveBtn=1&libraries=1&libs=azure/);
+    if (useRealDrawio) return;
+    await until(async () => (await inDrawio("window.loads")) >= 1, "diagram load");
+    const load = await inDrawio("window.lastLoad");
+    assert.equal(load.autosave, 1);
+    assert.match(load.xml, /^<mxfile/);
+    assert.match(load.xml, /label="Orders API"/);
+  });
+  await page.screenshot({ path: path.join(SCREENSHOTS, "1-diagram.png") });
+
+  await step("questions form validates and sends answers to the agent", async () => {
+    await page.click('[data-tab="questions"]');
+    await page.click("text=Send answers to the agent");
+    await page.waitForSelector("fieldset.invalid");
+    await page.check('input[name="q-scale"][value="100-1000 rps"]');
+    await page.check('input[name="q-regions"][value="West Europe"]');
+    await page.fill('input[name="q-regions-other"]', "Sweden Central");
+    await page.screenshot({ path: path.join(SCREENSHOTS, "2-questions.png") });
+    await page.click("text=Send answers to the agent");
+    await until(() => sent.length === 1, "answers message");
+    assert.match(sent[0], /^\[Canvas\] The user answered the clarifying questions/);
+    assert.match(sent[0], /> West Europe; Sweden Central/);
+    await page.waitForSelector(".answered dt");
+  });
+
+  await step("an edit in the editor is synced to the model as a user edit", async () => {
+    await page.click('[data-tab="diagram"]');
+    if (useRealDrawio) return;
+    const xml = String(await inDrawio("window.currentXml()"));
+    await page.waitForTimeout(1600);
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), xml.replace('label="Key Vault"', 'label="Secrets Vault"'));
+    await until(async () => (await service.getState(slug)).version === 2, "user edit version");
+    const state = await service.getState(slug);
+    assert.deepEqual(state.userEdits.summary, ["Key Vault renamed to Secrets Vault"]);
+    await page.waitForSelector("#banner:not([hidden])");
+    assert.match(String(await page.textContent("#banner-text")), /You edited the diagram/);
+    assert.equal(await page.isVisible("#btn-review"), true);
+  });
+
+  await step("an agent patch reloads the editor with the new version", async () => {
+    if (useRealDrawio) return;
+    const loadsBefore = await inDrawio("window.loads");
+    await service.patchDiagram(slug, 2, [{ op: "add_node", node: { id: "redis", label: "Cache", service: "Azure Cache for Redis", tier: "data" } }]);
+    await until(async () => (await inDrawio("window.loads")) > loadsBefore, "reload after patch");
+    const load = await inDrawio("window.lastLoad");
+    assert.match(load.xml, /label="Cache"/);
+    await page.waitForSelector("#banner", { state: "hidden" });
+  });
+
+  await step("assessment tab shows pillar scores and highlights evidence nodes", async () => {
+    await service.assess(slug);
+    await page.click('[data-tab="assessment"]');
+    await page.waitForSelector("#assessment table");
+    assert.match(String(await page.textContent("#assessment")), /Azure Well-Architected Framework/);
+    assert.match(String(await page.textContent("#assessment")), /CAF: Identity and access management/);
+    await page.screenshot({ path: path.join(SCREENSHOTS, "3-assessment.png"), fullPage: true });
+    await page.click("#assessment .finding button.link");
+    await page.waitForSelector("#banner.highlight:not([hidden])");
+    if (!useRealDrawio) {
+      await until(async () => /imageBorder=#e11d48/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "highlighted load");
+      assert.equal((await inDrawio("window.lastLoad")).autosave, 0);
+    }
+    await page.click("text=Clear highlight");
+    await until(async () => !(await page.isVisible("#banner.highlight")), "highlight cleared");
+  });
+
+  await step("design.md written by the agent renders sanitized markdown with Mermaid", async () => {
+    const designMd = [
+      "# Orders platform",
+      "",
+      "## Decision",
+      "",
+      "Use Azure Container Apps. See [WAF](https://learn.microsoft.com/azure/well-architected/).",
+      "",
+      '<script>window.pwned = true</script><img src=x onerror="window.pwned=true">',
+      "",
+      "```mermaid",
+      "flowchart LR",
+      "  A[Client] --> B[API]",
+      "```",
+    ].join("\n");
+    await writeFile(path.join(root, "docs/architecture", slug, "design.md"), designMd);
+    await page.click('[data-tab="design"]');
+    await page.waitForSelector("#design-doc h1", { timeout: 10000 });
+    await page.waitForSelector("#design-doc .mermaid-figure svg", { timeout: 15000 });
+    assert.equal(await page.evaluate(() => /** @type {any} */ (window).pwned), undefined);
+    assert.equal(await page.getAttribute("#design-doc a[href^='https://learn']", "target"), "_blank");
+    assert.match(String(await page.textContent("#overview")), /acme\/shop#7/);
+    await page.screenshot({ path: path.join(SCREENSHOTS, "4-design.png"), fullPage: true });
+  });
+
+  await step("sequence button generates and renders sequence.md", async () => {
+    await page.click('[data-tab="sequence"]');
+    await page.click("#btn-sequence");
+    await page.waitForSelector("#sequence-doc .mermaid-figure svg", { timeout: 15000 });
+    assert.ok(existsSync(path.join(root, "docs/architecture", slug, "sequence.md")));
+    await page.screenshot({ path: path.join(SCREENSHOTS, "5-sequence.png"), fullPage: true });
+  });
+
+  await step("policies can be added and saved", async () => {
+    await page.click('[data-tab="policies"]');
+    await page.click("#btn-add-policy");
+    await page.fill("#policy-rows tr:last-child td:nth-child(3) input", "No public IP addresses");
+    await page.fill("#policy-rows tr:last-child td:nth-child(4) input", "public-ip");
+    await page.click("#btn-save-policies");
+    await until(() => existsSync(path.join(root, "docs/architecture/policies.json")), "policies.json");
+    const saved = JSON.parse(await readFile(path.join(root, "docs/architecture/policies.json"), "utf8"));
+    assert.deepEqual(saved.policies[0].check, { forbid: ["public-ip"] });
+  });
+
+  await step("agent canvas actions: get_selection and export round-trip through the page", async () => {
+    if (useRealDrawio) return;
+    const selection = await instance.invokeAction("get_selection", {});
+    assert.equal(selection.nodes[0].id, "api");
+    assert.equal(selection.nodes[0].label, "Orders API");
+    const png = await instance.invokeAction("export", { format: "png" });
+    assert.equal(png.file, `docs/architecture/${slug}/architecture.png`);
+    const svg = await instance.invokeAction("export", { format: "xmlsvg" });
+    assert.equal(svg.file, `docs/architecture/${slug}/architecture.drawio.svg`);
+    assert.match(await readFile(path.join(root, svg.file), "utf8"), /^<svg/);
+  });
+
+  await step("toolbar buttons post attributed messages to the agent", async () => {
+    await page.click('[data-tab="diagram"]');
+    if (!useRealDrawio) {
+      await page.click("#btn-explain");
+      await until(() => sent.some((m) => m.includes("explain these components")), "explain message");
+    }
+    await page.click("#btn-changes");
+    await page.fill("#prompt-text", "Use Azure SQL instead of Cosmos DB");
+    await page.click("#prompt-dialog button[value=ok]");
+    await until(() => sent.some((m) => m.includes("> Use Azure SQL instead of Cosmos DB")), "change request");
+    await page.click("#btn-approve");
+    await until(async () => (await service.getState(slug)).status === "approved", "approval");
+    assert.ok(sent.some((m) => m.startsWith("[Canvas] The user approved the design")));
+  });
+
+  await step("dark mode follows the host attribute and reloads the editor in dark mode", async () => {
+    await page.evaluate(() => document.documentElement.setAttribute("data-color-mode", "dark"));
+    await until(async () => /[?&]dark=1/.test(String(await page.getAttribute("#drawio", "src"))), "dark editor");
+    const bg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--status-bar-color").trim());
+    assert.equal(bg, "#0d1117");
+    await page.screenshot({ path: path.join(SCREENSHOTS, "6-dark.png") });
+  });
+
+  await step("no failed requests, console errors or CSP violations", async () => {
+    // The only expected failure is the <img src=x> injected into design.md above (sanitized, not executed).
+    const unexpected = notFound.filter((r) => !/\/favicon\.ico$/.test(r) && !/\/x$/.test(r));
+    assert.deepEqual(unexpected, []);
+    const relevant = consoleErrors.filter((e) => !/status of 404/.test(e));
+    assert.deepEqual(relevant, []);
+  });
+
+  process.stdout.write(`\n${passed} steps passed. Screenshots: ${SCREENSHOTS}\n`);
+} catch (error) {
+  process.stdout.write(`not ok - ${error instanceof Error ? error.stack : String(error)}\n`);
+  if (consoleErrors.length) process.stdout.write(`console errors:\n${consoleErrors.join("\n")}\n`);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  host.closeAll();
+  await rm(root, { recursive: true, force: true });
+}
