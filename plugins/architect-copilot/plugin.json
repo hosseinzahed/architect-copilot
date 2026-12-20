@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "architect-copilot",
-  "version": "0.1.0",
-  "description": "A specialized software architecture agent that collaborates with you through an interactive canvas in the GitHub Copilot app.",
+  "version": "0.2.0",
+  "description": "Architect: a general-purpose software architecture agent that designs with you in an interactive canvas - clarifying questions, cited research, editable draw.io diagrams with official provider icons, best-practice assessments and design docs. Ships the Azure provider pack (WAF + CAF) first.",
   "author": {
     "name": "hosseinzahed"
   },
@@ -10,6 +10,11 @@
   "keywords": [
     "architecture",
     "agent",
-    "canvas"
+    "canvas",
+    "draw.io",
+    "azure",
+    "well-architected",
+    "cloud-adoption-framework",
+    "design"
   ]
 }

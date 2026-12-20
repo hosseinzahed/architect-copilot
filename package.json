@@ -1,0 +1,24 @@
+{
+  "name": "architect-copilot-dev",
+  "private": true,
+  "description": "Development tooling for the architect-copilot plugin. Not shipped with the plugin.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/**/*.test.mjs\"",
+    "test:e2e": "node test/e2e/canvas.e2e.mjs",
+    "runtime-check": "node scripts/runtime-check.mjs",
+    "typecheck": "tsc -p jsconfig.json",
+    "generate": "node scripts/build-manifest.mjs && node scripts/build-icon-catalog.mjs",
+    "generate:check": "node scripts/build-manifest.mjs --check && node scripts/build-icon-catalog.mjs --check",
+    "check": "npm run generate:check && npm run typecheck && npm test",
+    "sync:icons:azure": "node scripts/sync-azure-icons.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "playwright-core": "1.66.1",
+    "typescript": "^5.7.0"
+  }
+}

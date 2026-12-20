@@ -1,0 +1,5390 @@
+{
+  "provider": "azure",
+  "source": {
+    "name": "Microsoft Azure Architecture Icons",
+    "url": "azure-icons-v25.zip",
+    "terms": "https://learn.microsoft.com/azure/architecture/icons/#icon-terms"
+  },
+  "icons": [
+    {
+      "id": "ai-foundry",
+      "file": "ai-foundry.svg",
+      "title": "AI Foundry",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "ai-search",
+      "file": "ai-search.svg",
+      "title": "Serverless Search",
+      "category": "ai + machine learning",
+      "aliases": [
+        "serverless-search"
+      ],
+      "curated": true
+    },
+    {
+      "id": "ai-services",
+      "file": "ai-services.svg",
+      "title": "Cognitive Services",
+      "category": "ai + machine learning",
+      "aliases": [
+        "cognitive-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "ai-studio",
+      "file": "ai-studio.svg",
+      "title": "AI Studio",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "bot-service",
+      "file": "bot-service.svg",
+      "title": "Bot Services",
+      "category": "ai + machine learning",
+      "aliases": [
+        "bot-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "content-safety",
+      "file": "content-safety.svg",
+      "title": "Content Safety",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "foundry-agent-service",
+      "file": "foundry-agent-service.svg",
+      "title": "Foundry Agent Service",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "foundry-models",
+      "file": "foundry-models.svg",
+      "title": "Foundry Models",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "machine-learning",
+      "file": "machine-learning.svg",
+      "title": "Machine Learning",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "openai",
+      "file": "openai.svg",
+      "title": "Azure OpenAI",
+      "category": "ai + machine learning",
+      "aliases": [
+        "azure-openai"
+      ],
+      "curated": true
+    },
+    {
+      "id": "data-explorer",
+      "file": "data-explorer.svg",
+      "title": "Azure Data Explorer Clusters",
+      "category": "analytics",
+      "aliases": [
+        "azure-data-explorer-clusters"
+      ],
+      "curated": true
+    },
+    {
+      "id": "data-factory",
+      "file": "data-factory.svg",
+      "title": "Data Factories",
+      "category": "analytics",
+      "aliases": [
+        "data-factories"
+      ],
+      "curated": true
+    },
+    {
+      "id": "databricks",
+      "file": "databricks.svg",
+      "title": "Azure Databricks",
+      "category": "analytics",
+      "aliases": [
+        "azure-databricks"
+      ],
+      "curated": true
+    },
+    {
+      "id": "event-hubs",
+      "file": "event-hubs.svg",
+      "title": "Event Hubs",
+      "category": "analytics",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "hdinsight",
+      "file": "hdinsight.svg",
+      "title": "HD Insight Clusters",
+      "category": "analytics",
+      "aliases": [
+        "hd-insight-clusters"
+      ],
+      "curated": true
+    },
+    {
+      "id": "log-analytics",
+      "file": "log-analytics.svg",
+      "title": "Log Analytics Workspaces",
+      "category": "analytics",
+      "aliases": [
+        "log-analytics-workspaces"
+      ],
+      "curated": true
+    },
+    {
+      "id": "power-bi",
+      "file": "power-bi.svg",
+      "title": "Power BI Embedded",
+      "category": "analytics",
+      "aliases": [
+        "power-bi-embedded"
+      ],
+      "curated": true
+    },
+    {
+      "id": "stream-analytics",
+      "file": "stream-analytics.svg",
+      "title": "Stream Analytics Jobs",
+      "category": "analytics",
+      "aliases": [
+        "stream-analytics-jobs"
+      ],
+      "curated": true
+    },
+    {
+      "id": "synapse",
+      "file": "synapse.svg",
+      "title": "Azure Synapse Analytics",
+      "category": "analytics",
+      "aliases": [
+        "azure-synapse-analytics"
+      ],
+      "curated": true
+    },
+    {
+      "id": "workbooks",
+      "file": "workbooks.svg",
+      "title": "Azure Workbooks",
+      "category": "analytics",
+      "aliases": [
+        "azure-workbooks"
+      ],
+      "curated": true
+    },
+    {
+      "id": "app-service",
+      "file": "app-service.svg",
+      "title": "App Services",
+      "category": "app services",
+      "aliases": [
+        "app-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "cdn",
+      "file": "cdn.svg",
+      "title": "CDN Profiles",
+      "category": "app services",
+      "aliases": [
+        "cdn-profiles"
+      ],
+      "curated": true
+    },
+    {
+      "id": "notification-hubs",
+      "file": "notification-hubs.svg",
+      "title": "Notification Hubs",
+      "category": "app services",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "aks",
+      "file": "aks.svg",
+      "title": "Kubernetes Services",
+      "category": "compute",
+      "aliases": [
+        "kubernetes-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "aks-automatic",
+      "file": "aks-automatic.svg",
+      "title": "AKS Automatic",
+      "category": "compute",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "batch",
+      "file": "batch.svg",
+      "title": "Batch Accounts",
+      "category": "compute",
+      "aliases": [
+        "batch-accounts"
+      ],
+      "curated": true
+    },
+    {
+      "id": "container-instances",
+      "file": "container-instances.svg",
+      "title": "Container Instances",
+      "category": "compute",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "functions",
+      "file": "functions.svg",
+      "title": "Function Apps",
+      "category": "compute",
+      "aliases": [
+        "function-apps"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-disks",
+      "file": "managed-disks.svg",
+      "title": "Disks",
+      "category": "compute",
+      "aliases": [
+        "disks"
+      ],
+      "curated": true
+    },
+    {
+      "id": "service-fabric",
+      "file": "service-fabric.svg",
+      "title": "Service Fabric Clusters",
+      "category": "compute",
+      "aliases": [
+        "service-fabric-clusters"
+      ],
+      "curated": true
+    },
+    {
+      "id": "spring-apps",
+      "file": "spring-apps.svg",
+      "title": "Azure Spring Apps",
+      "category": "compute",
+      "aliases": [
+        "azure-spring-apps"
+      ],
+      "curated": true
+    },
+    {
+      "id": "virtual-machine",
+      "file": "virtual-machine.svg",
+      "title": "Virtual Machine",
+      "category": "compute",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "vmss",
+      "file": "vmss.svg",
+      "title": "VM Scale Sets",
+      "category": "compute",
+      "aliases": [
+        "vm-scale-sets"
+      ],
+      "curated": true
+    },
+    {
+      "id": "container-registry",
+      "file": "container-registry.svg",
+      "title": "Container Registries",
+      "category": "containers",
+      "aliases": [
+        "container-registries"
+      ],
+      "curated": true
+    },
+    {
+      "id": "container-storage",
+      "file": "container-storage.svg",
+      "title": "Azure Container Storage",
+      "category": "containers",
+      "aliases": [
+        "azure-container-storage"
+      ],
+      "curated": true
+    },
+    {
+      "id": "red-hat-openshift",
+      "file": "red-hat-openshift.svg",
+      "title": "Azure Red Hat OpenShift",
+      "category": "containers",
+      "aliases": [
+        "azure-red-hat-openshift"
+      ],
+      "curated": true
+    },
+    {
+      "id": "cosmos-db",
+      "file": "cosmos-db.svg",
+      "title": "Azure Cosmos DB",
+      "category": "databases",
+      "aliases": [
+        "azure-cosmos-db"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-redis",
+      "file": "managed-redis.svg",
+      "title": "Azure Managed Redis",
+      "category": "databases",
+      "aliases": [
+        "azure-managed-redis"
+      ],
+      "curated": true
+    },
+    {
+      "id": "mariadb",
+      "file": "mariadb.svg",
+      "title": "Azure Database MariaDB Server",
+      "category": "databases",
+      "aliases": [
+        "azure-database-mariadb-server"
+      ],
+      "curated": true
+    },
+    {
+      "id": "mysql",
+      "file": "mysql.svg",
+      "title": "Azure Database MySQL Server",
+      "category": "databases",
+      "aliases": [
+        "azure-database-mysql-server"
+      ],
+      "curated": true
+    },
+    {
+      "id": "postgresql",
+      "file": "postgresql.svg",
+      "title": "Azure Database PostgreSQL Server",
+      "category": "databases",
+      "aliases": [
+        "azure-database-postgresql-server"
+      ],
+      "curated": true
+    },
+    {
+      "id": "redis",
+      "file": "redis.svg",
+      "title": "Cache Redis",
+      "category": "databases",
+      "aliases": [
+        "cache-redis"
+      ],
+      "curated": true
+    },
+    {
+      "id": "sql-database",
+      "file": "sql-database.svg",
+      "title": "SQL Database",
+      "category": "databases",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "sql-managed-instance",
+      "file": "sql-managed-instance.svg",
+      "title": "SQL Managed Instance",
+      "category": "databases",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "sql-vm",
+      "file": "sql-vm.svg",
+      "title": "Azure SQL VM",
+      "category": "databases",
+      "aliases": [
+        "azure-sql-vm"
+      ],
+      "curated": true
+    },
+    {
+      "id": "api-management",
+      "file": "api-management.svg",
+      "title": "API Management Services",
+      "category": "devops",
+      "aliases": [
+        "api-management-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "app-insights",
+      "file": "app-insights.svg",
+      "title": "Application Insights",
+      "category": "devops",
+      "aliases": [
+        "application-insights"
+      ],
+      "curated": true
+    },
+    {
+      "id": "container-insights",
+      "file": "app-insights.svg",
+      "title": "Application Insights",
+      "category": "devops",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "devops",
+      "file": "devops.svg",
+      "title": "Azure DevOps",
+      "category": "devops",
+      "aliases": [
+        "azure-devops"
+      ],
+      "curated": true
+    },
+    {
+      "id": "devtest-labs",
+      "file": "devtest-labs.svg",
+      "title": "DevTest Labs",
+      "category": "devops",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "browser",
+      "file": "browser.svg",
+      "title": "Browser",
+      "category": "general",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "cost-management",
+      "file": "cost-management.svg",
+      "title": "Cost Management and Billing",
+      "category": "general",
+      "aliases": [
+        "cost-management-and-billing"
+      ],
+      "curated": true
+    },
+    {
+      "id": "management-group",
+      "file": "management-group.svg",
+      "title": "Management Groups",
+      "category": "general",
+      "aliases": [
+        "management-groups"
+      ],
+      "curated": true
+    },
+    {
+      "id": "mobile",
+      "file": "mobile.svg",
+      "title": "Mobile",
+      "category": "general",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "resource-group",
+      "file": "resource-group.svg",
+      "title": "Resource Groups",
+      "category": "general",
+      "aliases": [
+        "resource-groups"
+      ],
+      "curated": true
+    },
+    {
+      "id": "service-health",
+      "file": "service-health.svg",
+      "title": "Service Health",
+      "category": "general",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "subscription",
+      "file": "subscription.svg",
+      "title": "Subscriptions",
+      "category": "general",
+      "aliases": [
+        "subscriptions"
+      ],
+      "curated": true
+    },
+    {
+      "id": "enterprise-applications",
+      "file": "enterprise-applications.svg",
+      "title": "Enterprise Applications",
+      "category": "identity",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "entra-id",
+      "file": "entra-id.svg",
+      "title": "Entra ID Protection",
+      "category": "identity",
+      "aliases": [
+        "entra-id-protection"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-identity",
+      "file": "managed-identity.svg",
+      "title": "Managed Identities",
+      "category": "identity",
+      "aliases": [
+        "managed-identities"
+      ],
+      "curated": true
+    },
+    {
+      "id": "users",
+      "file": "users.svg",
+      "title": "Users",
+      "category": "identity",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "app-configuration",
+      "file": "app-configuration.svg",
+      "title": "App Configuration",
+      "category": "integration",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "event-grid",
+      "file": "event-grid.svg",
+      "title": "Event Grid Domains",
+      "category": "integration",
+      "aliases": [
+        "event-grid-domains"
+      ],
+      "curated": true
+    },
+    {
+      "id": "event-grid-topics",
+      "file": "event-grid-topics.svg",
+      "title": "Event Grid Topics",
+      "category": "integration",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "logic-apps",
+      "file": "logic-apps.svg",
+      "title": "Logic Apps",
+      "category": "integration",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "purview",
+      "file": "purview.svg",
+      "title": "Azure Data Catalog",
+      "category": "integration",
+      "aliases": [
+        "azure-data-catalog"
+      ],
+      "curated": true
+    },
+    {
+      "id": "relay",
+      "file": "relay.svg",
+      "title": "Relays",
+      "category": "integration",
+      "aliases": [
+        "relays"
+      ],
+      "curated": true
+    },
+    {
+      "id": "service-bus",
+      "file": "service-bus.svg",
+      "title": "Azure Service Bus",
+      "category": "integration",
+      "aliases": [
+        "azure-service-bus"
+      ],
+      "curated": true
+    },
+    {
+      "id": "digital-twins",
+      "file": "digital-twins.svg",
+      "title": "Digital Twins",
+      "category": "iot",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "iot-central",
+      "file": "iot-central.svg",
+      "title": "IoT Central Applications",
+      "category": "iot",
+      "aliases": [
+        "iot-central-applications"
+      ],
+      "curated": true
+    },
+    {
+      "id": "iot-edge",
+      "file": "iot-edge.svg",
+      "title": "IoT Edge",
+      "category": "iot",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "iot-hub",
+      "file": "iot-hub.svg",
+      "title": "IoT Hub",
+      "category": "iot",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "iot-operations",
+      "file": "iot-operations.svg",
+      "title": "Azure IoT Operations",
+      "category": "iot",
+      "aliases": [
+        "azure-iot-operations"
+      ],
+      "curated": true
+    },
+    {
+      "id": "maps",
+      "file": "maps.svg",
+      "title": "Azure Maps Accounts",
+      "category": "iot",
+      "aliases": [
+        "azure-maps-accounts"
+      ],
+      "curated": true
+    },
+    {
+      "id": "advisor",
+      "file": "advisor.svg",
+      "title": "Advisor",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "alerts",
+      "file": "alerts.svg",
+      "title": "Alerts",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "arc",
+      "file": "arc.svg",
+      "title": "Azure Arc",
+      "category": "management + governance",
+      "aliases": [
+        "azure-arc"
+      ],
+      "curated": true
+    },
+    {
+      "id": "automation",
+      "file": "automation.svg",
+      "title": "Automation Accounts",
+      "category": "management + governance",
+      "aliases": [
+        "automation-accounts"
+      ],
+      "curated": true
+    },
+    {
+      "id": "monitor",
+      "file": "monitor.svg",
+      "title": "Monitor",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "policy",
+      "file": "policy.svg",
+      "title": "Policy",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "site-recovery",
+      "file": "site-recovery.svg",
+      "title": "Recovery Services Vaults",
+      "category": "management + governance",
+      "aliases": [
+        "recovery-services-vaults"
+      ],
+      "curated": true
+    },
+    {
+      "id": "data-box",
+      "file": "data-box.svg",
+      "title": "Data Box",
+      "category": "migrate",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "migrate",
+      "file": "migrate.svg",
+      "title": "Azure Migrate",
+      "category": "migrate",
+      "aliases": [
+        "azure-migrate"
+      ],
+      "curated": true
+    },
+    {
+      "id": "network-watcher",
+      "file": "network-watcher.svg",
+      "title": "Network Watcher",
+      "category": "monitor",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "application-gateway",
+      "file": "application-gateway.svg",
+      "title": "Application Gateways",
+      "category": "networking",
+      "aliases": [
+        "application-gateways"
+      ],
+      "curated": true
+    },
+    {
+      "id": "bastion",
+      "file": "bastion.svg",
+      "title": "Bastions",
+      "category": "networking",
+      "aliases": [
+        "bastions"
+      ],
+      "curated": true
+    },
+    {
+      "id": "ddos-protection",
+      "file": "ddos-protection.svg",
+      "title": "DDoS Protection Plans",
+      "category": "networking",
+      "aliases": [
+        "ddos-protection-plans"
+      ],
+      "curated": true
+    },
+    {
+      "id": "dns",
+      "file": "dns.svg",
+      "title": "DNS Zones",
+      "category": "networking",
+      "aliases": [
+        "dns-zones"
+      ],
+      "curated": true
+    },
+    {
+      "id": "expressroute",
+      "file": "expressroute.svg",
+      "title": "ExpressRoute Circuits",
+      "category": "networking",
+      "aliases": [
+        "expressroute-circuits"
+      ],
+      "curated": true
+    },
+    {
+      "id": "firewall",
+      "file": "firewall.svg",
+      "title": "Firewalls",
+      "category": "networking",
+      "aliases": [
+        "firewalls"
+      ],
+      "curated": true
+    },
+    {
+      "id": "front-door",
+      "file": "front-door.svg",
+      "title": "Front Door and CDN Profiles",
+      "category": "networking",
+      "aliases": [
+        "front-door-and-cdn-profiles"
+      ],
+      "curated": true
+    },
+    {
+      "id": "load-balancer",
+      "file": "load-balancer.svg",
+      "title": "Load Balancers",
+      "category": "networking",
+      "aliases": [
+        "load-balancers"
+      ],
+      "curated": true
+    },
+    {
+      "id": "nat-gateway",
+      "file": "nat-gateway.svg",
+      "title": "NAT",
+      "category": "networking",
+      "aliases": [
+        "nat"
+      ],
+      "curated": true
+    },
+    {
+      "id": "nsg",
+      "file": "nsg.svg",
+      "title": "Network Security Groups",
+      "category": "networking",
+      "aliases": [
+        "network-security-groups"
+      ],
+      "curated": true
+    },
+    {
+      "id": "private-link",
+      "file": "private-link.svg",
+      "title": "Private Link",
+      "category": "networking",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "public-ip",
+      "file": "public-ip.svg",
+      "title": "Public IP Addresses",
+      "category": "networking",
+      "aliases": [
+        "public-ip-addresses"
+      ],
+      "curated": true
+    },
+    {
+      "id": "subnet",
+      "file": "subnet.svg",
+      "title": "Subnet",
+      "category": "networking",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "traffic-manager",
+      "file": "traffic-manager.svg",
+      "title": "Traffic Manager Profiles",
+      "category": "networking",
+      "aliases": [
+        "traffic-manager-profiles"
+      ],
+      "curated": true
+    },
+    {
+      "id": "virtual-network",
+      "file": "virtual-network.svg",
+      "title": "Virtual Networks",
+      "category": "networking",
+      "aliases": [
+        "virtual-networks"
+      ],
+      "curated": true
+    },
+    {
+      "id": "virtual-wan",
+      "file": "virtual-wan.svg",
+      "title": "Virtual WANs",
+      "category": "networking",
+      "aliases": [
+        "virtual-wans"
+      ],
+      "curated": true
+    },
+    {
+      "id": "vpn-gateway",
+      "file": "vpn-gateway.svg",
+      "title": "Virtual Network Gateways",
+      "category": "networking",
+      "aliases": [
+        "virtual-network-gateways"
+      ],
+      "curated": true
+    },
+    {
+      "id": "waf",
+      "file": "waf.svg",
+      "title": "Web Application Firewall Policies(WAF)",
+      "category": "networking",
+      "aliases": [
+        "web-application-firewall-policies-waf"
+      ],
+      "curated": true
+    },
+    {
+      "id": "landing-zone",
+      "file": "landing-zone.svg",
+      "title": "Landing Zone",
+      "category": "new icons",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "backup",
+      "file": "backup.svg",
+      "title": "Azure Backup Center",
+      "category": "other",
+      "aliases": [
+        "azure-backup-center"
+      ],
+      "curated": true
+    },
+    {
+      "id": "chaos-studio",
+      "file": "chaos-studio.svg",
+      "title": "Azure Chaos Studio",
+      "category": "other",
+      "aliases": [
+        "azure-chaos-studio"
+      ],
+      "curated": true
+    },
+    {
+      "id": "communication-services",
+      "file": "communication-services.svg",
+      "title": "Azure Communication Services",
+      "category": "other",
+      "aliases": [
+        "azure-communication-services"
+      ],
+      "curated": true
+    },
+    {
+      "id": "container-apps",
+      "file": "container-apps.svg",
+      "title": "Container Apps Environments",
+      "category": "other",
+      "aliases": [
+        "container-apps-environments"
+      ],
+      "curated": true
+    },
+    {
+      "id": "deployment-environments",
+      "file": "deployment-environments.svg",
+      "title": "Azure Deployment Environments",
+      "category": "other",
+      "aliases": [
+        "azure-deployment-environments"
+      ],
+      "curated": true
+    },
+    {
+      "id": "dev-box",
+      "file": "dev-box.svg",
+      "title": "Microsoft Dev Box",
+      "category": "other",
+      "aliases": [
+        "microsoft-dev-box"
+      ],
+      "curated": true
+    },
+    {
+      "id": "elastic-san",
+      "file": "elastic-san.svg",
+      "title": "Elastic SAN",
+      "category": "other",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "fleet-manager",
+      "file": "fleet-manager.svg",
+      "title": "Kubernetes Fleet Manager",
+      "category": "other",
+      "aliases": [
+        "kubernetes-fleet-manager"
+      ],
+      "curated": true
+    },
+    {
+      "id": "load-testing",
+      "file": "load-testing.svg",
+      "title": "Azure Load Testing",
+      "category": "other",
+      "aliases": [
+        "azure-load-testing"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-cassandra",
+      "file": "managed-cassandra.svg",
+      "title": "Managed Instance Apache Cassandra",
+      "category": "other",
+      "aliases": [
+        "managed-instance-apache-cassandra"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-grafana",
+      "file": "managed-grafana.svg",
+      "title": "Azure Managed Grafana",
+      "category": "other",
+      "aliases": [
+        "azure-managed-grafana"
+      ],
+      "curated": true
+    },
+    {
+      "id": "managed-prometheus",
+      "file": "managed-prometheus.svg",
+      "title": "promethus",
+      "category": "other",
+      "aliases": [
+        "promethus"
+      ],
+      "curated": true
+    },
+    {
+      "id": "private-endpoint",
+      "file": "private-endpoint.svg",
+      "title": "Private Endpoints",
+      "category": "other",
+      "aliases": [
+        "private-endpoints"
+      ],
+      "curated": true
+    },
+    {
+      "id": "virtual-desktop",
+      "file": "virtual-desktop.svg",
+      "title": "Azure Virtual Desktop",
+      "category": "other",
+      "aliases": [
+        "azure-virtual-desktop"
+      ],
+      "curated": true
+    },
+    {
+      "id": "vmware-solution",
+      "file": "vmware-solution.svg",
+      "title": "Azure VMware Solution",
+      "category": "other",
+      "aliases": [
+        "azure-vmware-solution"
+      ],
+      "curated": true
+    },
+    {
+      "id": "defender-for-cloud",
+      "file": "defender-for-cloud.svg",
+      "title": "Microsoft Defender for Cloud",
+      "category": "security",
+      "aliases": [
+        "microsoft-defender-for-cloud"
+      ],
+      "curated": true
+    },
+    {
+      "id": "key-vault",
+      "file": "key-vault.svg",
+      "title": "Key Vaults",
+      "category": "security",
+      "aliases": [
+        "key-vaults"
+      ],
+      "curated": true
+    },
+    {
+      "id": "sentinel",
+      "file": "sentinel.svg",
+      "title": "Azure Sentinel",
+      "category": "security",
+      "aliases": [
+        "azure-sentinel"
+      ],
+      "curated": true
+    },
+    {
+      "id": "blob-storage",
+      "file": "storage-account.svg",
+      "title": "Storage Accounts",
+      "category": "storage",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "data-lake",
+      "file": "data-lake.svg",
+      "title": "Data Lake Storage Gen1",
+      "category": "storage",
+      "aliases": [
+        "data-lake-storage-gen1"
+      ],
+      "curated": true
+    },
+    {
+      "id": "file-storage",
+      "file": "file-storage.svg",
+      "title": "Azure Fileshares",
+      "category": "storage",
+      "aliases": [
+        "azure-fileshares"
+      ],
+      "curated": true
+    },
+    {
+      "id": "netapp-files",
+      "file": "netapp-files.svg",
+      "title": "Azure NetApp Files",
+      "category": "storage",
+      "aliases": [
+        "azure-netapp-files"
+      ],
+      "curated": true
+    },
+    {
+      "id": "queue-storage",
+      "file": "storage-account.svg",
+      "title": "Storage Accounts",
+      "category": "storage",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "storage-account",
+      "file": "storage-account.svg",
+      "title": "Storage Accounts",
+      "category": "storage",
+      "aliases": [
+        "storage-accounts"
+      ],
+      "curated": true
+    },
+    {
+      "id": "table-storage",
+      "file": "storage-account.svg",
+      "title": "Storage Accounts",
+      "category": "storage",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "signalr",
+      "file": "signalr.svg",
+      "title": "SignalR",
+      "category": "web",
+      "aliases": [],
+      "curated": true
+    },
+    {
+      "id": "static-web-apps",
+      "file": "static-web-apps.svg",
+      "title": "Static Apps",
+      "category": "web",
+      "aliases": [
+        "static-apps"
+      ],
+      "curated": true
+    },
+    {
+      "id": "anomaly-detector",
+      "file": "anomaly-detector.svg",
+      "title": "Anomaly Detector",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-ai-foundry-iq",
+      "file": "azure-ai-foundry-iq.svg",
+      "title": "Azure AI Foundry IQ",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-applied-ai-services",
+      "file": "azure-applied-ai-services.svg",
+      "title": "Azure Applied AI Services",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-experimentation-studio",
+      "file": "azure-experimentation-studio.svg",
+      "title": "Azure Experimentation Studio",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-machine-learning",
+      "file": "azure-machine-learning.svg",
+      "title": "Azure Machine Learning",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-object-understanding",
+      "file": "azure-object-understanding.svg",
+      "title": "Azure Object Understanding",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "batch-ai",
+      "file": "batch-ai.svg",
+      "title": "Batch AI",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "bonsai",
+      "file": "bonsai.svg",
+      "title": "Bonsai",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cognitive-search",
+      "file": "cognitive-search.svg",
+      "title": "Cognitive Search",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cognitive-services-decisions",
+      "file": "cognitive-services-decisions.svg",
+      "title": "Cognitive Services Decisions",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "computer-vision",
+      "file": "computer-vision.svg",
+      "title": "Computer Vision",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "content-moderators",
+      "file": "content-moderators.svg",
+      "title": "Content Moderators",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "custom-vision",
+      "file": "custom-vision.svg",
+      "title": "Custom Vision",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "face-apis",
+      "file": "face-apis.svg",
+      "title": "Face APIs",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "form-recognizers",
+      "file": "form-recognizers.svg",
+      "title": "Form Recognizers",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "foundry-application",
+      "file": "foundry-application.svg",
+      "title": "Foundry Application",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "foundry-control-plane",
+      "file": "foundry-control-plane.svg",
+      "title": "Foundry Control Plane",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "foundry-labs",
+      "file": "foundry-labs.svg",
+      "title": "Foundry Labs",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "foundry-local",
+      "file": "foundry-local.svg",
+      "title": "Foundry Local",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "foundry-project",
+      "file": "foundry-project.svg",
+      "title": "Foundry Project",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "frd-qa",
+      "file": "frd-qa.svg",
+      "title": "FRD QA",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "genomics",
+      "file": "genomics.svg",
+      "title": "Genomics",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "genomics-accounts",
+      "file": "genomics-accounts.svg",
+      "title": "Genomics Accounts",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "immersive-readers",
+      "file": "immersive-readers.svg",
+      "title": "Immersive Readers",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "language",
+      "file": "language.svg",
+      "title": "Language",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "language-understanding",
+      "file": "language-understanding.svg",
+      "title": "Language Understanding",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "machine-learning-studio-classic-web-services",
+      "file": "machine-learning-studio-classic-web-services.svg",
+      "title": "Machine Learning Studio (Classic) Web Services",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "machine-learning-studio-web-service-plans",
+      "file": "machine-learning-studio-web-service-plans.svg",
+      "title": "Machine Learning Studio Web Service Plans",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "machine-learning-studio-workspaces",
+      "file": "machine-learning-studio-workspaces.svg",
+      "title": "Machine Learning Studio Workspaces",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "metrics-advisor",
+      "file": "metrics-advisor.svg",
+      "title": "Metrics Advisor",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "personalizers",
+      "file": "personalizers.svg",
+      "title": "Personalizers",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "planetary-computer-pro",
+      "file": "planetary-computer-pro.svg",
+      "title": "Planetary Computer Pro",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "qna-makers",
+      "file": "qna-makers.svg",
+      "title": "QnA Makers",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "speech-services",
+      "file": "speech-services.svg",
+      "title": "Speech Services",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "translator-text",
+      "file": "translator-text.svg",
+      "title": "Translator Text",
+      "category": "ai + machine learning",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "analysis-services",
+      "file": "analysis-services.svg",
+      "title": "Analysis Services",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-lake-analytics",
+      "file": "data-lake-analytics.svg",
+      "title": "Data Lake Analytics",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-lake-store-gen1",
+      "file": "data-lake-store-gen1.svg",
+      "title": "Data Lake Store Gen1",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "endpoint-analytics",
+      "file": "endpoint-analytics.svg",
+      "title": "Endpoint Analytics",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "event-hub-clusters",
+      "file": "event-hub-clusters.svg",
+      "title": "Event Hub Clusters",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "power-platform",
+      "file": "power-platform.svg",
+      "title": "Power Platform",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "private-link-services",
+      "file": "private-link-services.svg",
+      "title": "Private Link Services",
+      "category": "analytics",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-service-certificates",
+      "file": "app-service-certificates.svg",
+      "title": "App Service Certificates",
+      "category": "app services",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-service-domains",
+      "file": "app-service-domains.svg",
+      "title": "App Service Domains",
+      "category": "app services",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-service-environments",
+      "file": "app-service-environments.svg",
+      "title": "App Service Environments",
+      "category": "app services",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-service-plans",
+      "file": "app-service-plans.svg",
+      "title": "App Service Plans",
+      "category": "app services",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "applens",
+      "file": "applens.svg",
+      "title": "Applens",
+      "category": "azure ecosystem",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-hybrid-center",
+      "file": "azure-hybrid-center.svg",
+      "title": "Azure Hybrid Center",
+      "category": "azure ecosystem",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "collaborative-service",
+      "file": "collaborative-service.svg",
+      "title": "Collaborative Service",
+      "category": "azure ecosystem",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "abs-member",
+      "file": "abs-member.svg",
+      "title": "ABS Member",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-blockchain-service",
+      "file": "azure-blockchain-service.svg",
+      "title": "Azure Blockchain Service",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-token-service",
+      "file": "azure-token-service.svg",
+      "title": "Azure Token Service",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "blockchain-applications",
+      "file": "blockchain-applications.svg",
+      "title": "Blockchain Applications",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "consortium",
+      "file": "consortium.svg",
+      "title": "Consortium",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "outbound-connection",
+      "file": "outbound-connection.svg",
+      "title": "Outbound Connection",
+      "category": "blockchain",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "application-group",
+      "file": "application-group.svg",
+      "title": "Application Group",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "automanaged-vm",
+      "file": "automanaged-vm.svg",
+      "title": "Automanaged VM",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "availability-sets",
+      "file": "availability-sets.svg",
+      "title": "Availability Sets",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-compute-galleries",
+      "file": "azure-compute-galleries.svg",
+      "title": "Azure Compute Galleries",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-linux",
+      "file": "azure-linux.svg",
+      "title": "Azure Linux",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cloud-services-classic",
+      "file": "cloud-services-classic.svg",
+      "title": "Cloud Services (Classic)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "compute-fleet",
+      "file": "compute-fleet.svg",
+      "title": "Compute Fleet",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "container-services-deprecated",
+      "file": "container-services-deprecated.svg",
+      "title": "Container Services (Deprecated)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "disk-encryption-sets",
+      "file": "disk-encryption-sets.svg",
+      "title": "Disk Encryption Sets",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "disks-classic",
+      "file": "disks-classic.svg",
+      "title": "Disks (Classic)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "disks-snapshots",
+      "file": "disks-snapshots.svg",
+      "title": "Disks Snapshots",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "host-groups",
+      "file": "host-groups.svg",
+      "title": "Host Groups",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "host-pools",
+      "file": "host-pools.svg",
+      "title": "Host Pools",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "hosts",
+      "file": "hosts.svg",
+      "title": "Hosts",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "image-definitions",
+      "file": "image-definitions.svg",
+      "title": "Image Definitions",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "image-templates",
+      "file": "image-templates.svg",
+      "title": "Image Templates",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "image-versions",
+      "file": "image-versions.svg",
+      "title": "Image Versions",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "images",
+      "file": "images.svg",
+      "title": "Images",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "maintenance-configuration",
+      "file": "maintenance-configuration.svg",
+      "title": "Maintenance Configuration",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-service-fabric",
+      "file": "managed-service-fabric.svg",
+      "title": "Managed Service Fabric",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "mesh-applications",
+      "file": "mesh-applications.svg",
+      "title": "Mesh Applications",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "os-images-classic",
+      "file": "os-images-classic.svg",
+      "title": "OS Images (Classic)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "restore-points",
+      "file": "restore-points.svg",
+      "title": "Restore Points",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "restore-points-collections",
+      "file": "restore-points-collections.svg",
+      "title": "Restore Points Collections",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "scheduled-actions",
+      "file": "scheduled-actions.svg",
+      "title": "Scheduled Actions",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "shared-image-galleries",
+      "file": "shared-image-galleries.svg",
+      "title": "Shared Image Galleries",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "stage-maps",
+      "file": "stage-maps.svg",
+      "title": "Stage Maps",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-machines-classic",
+      "file": "virtual-machines-classic.svg",
+      "title": "Virtual Machines (Classic)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vm-images-classic",
+      "file": "vm-images-classic.svg",
+      "title": "VM Images (Classic)",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workspaces",
+      "file": "workspaces.svg",
+      "title": "Workspaces",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workspaces-00400",
+      "file": "workspaces-00400.svg",
+      "title": "Workspaces",
+      "category": "compute",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "aks-network-policy",
+      "file": "aks-network-policy.svg",
+      "title": "AKS Network Policy",
+      "category": "containers",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "kubernetes-hub",
+      "file": "kubernetes-hub.svg",
+      "title": "Kubernetes Hub",
+      "category": "containers",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "service-groups",
+      "file": "service-groups.svg",
+      "title": "Service Groups",
+      "category": "containers",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-database-migration-services",
+      "file": "azure-database-migration-services.svg",
+      "title": "Azure Database Migration Services",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-database-postgresql-server-group",
+      "file": "azure-database-postgresql-server-group.svg",
+      "title": "Azure Database PostgreSQL Server Group",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-documentdb",
+      "file": "azure-documentdb.svg",
+      "title": "Azure DocumentDB",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-sql",
+      "file": "azure-sql.svg",
+      "title": "Azure SQL",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-sql-edge",
+      "file": "azure-sql-edge.svg",
+      "title": "Azure SQL Edge",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-sql-server-stretch-databases",
+      "file": "azure-sql-server-stretch-databases.svg",
+      "title": "Azure SQL Server Stretch Databases",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "elastic-job-agents",
+      "file": "elastic-job-agents.svg",
+      "title": "Elastic Job Agents",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "instance-pools",
+      "file": "instance-pools.svg",
+      "title": "Instance Pools",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-database",
+      "file": "managed-database.svg",
+      "title": "Managed Database",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "oracle-database",
+      "file": "oracle-database.svg",
+      "title": "Oracle Database",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sql-data-warehouses",
+      "file": "sql-data-warehouses.svg",
+      "title": "SQL Data Warehouses",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sql-database-fleet-manager",
+      "file": "sql-database-fleet-manager.svg",
+      "title": "SQL Database Fleet Manager",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sql-elastic-pools",
+      "file": "sql-elastic-pools.svg",
+      "title": "SQL Elastic Pools",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sql-server",
+      "file": "sql-server.svg",
+      "title": "SQL Server",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sql-server-registries",
+      "file": "sql-server-registries.svg",
+      "title": "SQL Server Registries",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ssis-lift-and-shift-ir",
+      "file": "ssis-lift-and-shift-ir.svg",
+      "title": "SSIS Lift And Shift IR",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-clusters",
+      "file": "virtual-clusters.svg",
+      "title": "Virtual Clusters",
+      "category": "databases",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-app-testing",
+      "file": "azure-app-testing.svg",
+      "title": "Azure App Testing",
+      "category": "developer tools",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "api-connections",
+      "file": "api-connections.svg",
+      "title": "API Connections",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "change-analysis",
+      "file": "change-analysis.svg",
+      "title": "Change Analysis",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cloudtest",
+      "file": "cloudtest.svg",
+      "title": "CloudTest",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "code-optimization",
+      "file": "code-optimization.svg",
+      "title": "Code Optimization",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "devops-starter",
+      "file": "devops-starter.svg",
+      "title": "DevOps Starter",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "lab-accounts",
+      "file": "lab-accounts.svg",
+      "title": "Lab Accounts",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "lab-services",
+      "file": "lab-services.svg",
+      "title": "Lab Services",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "load-testing-02423",
+      "file": "load-testing-02423.svg",
+      "title": "Load Testing",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-devops-pools",
+      "file": "managed-devops-pools.svg",
+      "title": "Managed DevOps Pools",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workspace-gateway",
+      "file": "workspace-gateway.svg",
+      "title": "Workspace Gateway",
+      "category": "devops",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "all-resources",
+      "file": "all-resources.svg",
+      "title": "All Resources",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "backlog",
+      "file": "backlog.svg",
+      "title": "Backlog",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "biz-talk",
+      "file": "biz-talk.svg",
+      "title": "Biz Talk",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "blob-block",
+      "file": "blob-block.svg",
+      "title": "Blob Block",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "blob-page",
+      "file": "blob-page.svg",
+      "title": "Blob Page",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "branch",
+      "file": "branch.svg",
+      "title": "Branch",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "bug",
+      "file": "bug.svg",
+      "title": "Bug",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "builds",
+      "file": "builds.svg",
+      "title": "Builds",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cache",
+      "file": "cache.svg",
+      "title": "Cache",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "code",
+      "file": "code.svg",
+      "title": "Code",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "commit",
+      "file": "commit.svg",
+      "title": "Commit",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "controls",
+      "file": "controls.svg",
+      "title": "Controls",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "controls-horizontal",
+      "file": "controls-horizontal.svg",
+      "title": "Controls Horizontal",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cost-alerts",
+      "file": "cost-alerts.svg",
+      "title": "Cost Alerts",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cost-analysis",
+      "file": "cost-analysis.svg",
+      "title": "Cost Analysis",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cost-budgets",
+      "file": "cost-budgets.svg",
+      "title": "Cost Budgets",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cost-management-10019",
+      "file": "cost-management-10019.svg",
+      "title": "Cost Management",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "counter",
+      "file": "counter.svg",
+      "title": "Counter",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cubes",
+      "file": "cubes.svg",
+      "title": "Cubes",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dashboard",
+      "file": "dashboard.svg",
+      "title": "Dashboard",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dev-console",
+      "file": "dev-console.svg",
+      "title": "Dev Console",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "download",
+      "file": "download.svg",
+      "title": "Download",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "error",
+      "file": "error.svg",
+      "title": "Error",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "extensions",
+      "file": "extensions.svg",
+      "title": "Extensions",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "feature-previews",
+      "file": "feature-previews.svg",
+      "title": "Feature Previews",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "file",
+      "file": "file.svg",
+      "title": "File",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "files",
+      "file": "files.svg",
+      "title": "Files",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "folder-blank",
+      "file": "folder-blank.svg",
+      "title": "Folder Blank",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "folder-website",
+      "file": "folder-website.svg",
+      "title": "Folder Website",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "free-services",
+      "file": "free-services.svg",
+      "title": "Free Services",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ftp",
+      "file": "ftp.svg",
+      "title": "FTP",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "gear",
+      "file": "gear.svg",
+      "title": "Gear",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "globe-error",
+      "file": "globe-error.svg",
+      "title": "Globe Error",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "globe-success",
+      "file": "globe-success.svg",
+      "title": "Globe Success",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "globe-warning",
+      "file": "globe-warning.svg",
+      "title": "Globe Warning",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "guide",
+      "file": "guide.svg",
+      "title": "Guide",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "heart",
+      "file": "heart.svg",
+      "title": "Heart",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "help-and-support",
+      "file": "help-and-support.svg",
+      "title": "Help and Support",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "image",
+      "file": "image.svg",
+      "title": "Image",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "information",
+      "file": "information.svg",
+      "title": "Information",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "input-output",
+      "file": "input-output.svg",
+      "title": "Input Output",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "journey-hub",
+      "file": "journey-hub.svg",
+      "title": "Journey Hub",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "launch-portal",
+      "file": "launch-portal.svg",
+      "title": "Launch Portal",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "learn",
+      "file": "learn.svg",
+      "title": "Learn",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "load-test",
+      "file": "load-test.svg",
+      "title": "Load Test",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "location",
+      "file": "location.svg",
+      "title": "Location",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "log-streaming",
+      "file": "log-streaming.svg",
+      "title": "Log Streaming",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "management-portal",
+      "file": "management-portal.svg",
+      "title": "Management Portal",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "marketplace",
+      "file": "marketplace.svg",
+      "title": "Marketplace",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "marketplace-management",
+      "file": "marketplace-management.svg",
+      "title": "Marketplace Management",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "media",
+      "file": "media.svg",
+      "title": "Media",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "media-file",
+      "file": "media-file.svg",
+      "title": "Media File",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "mobile-engagement",
+      "file": "mobile-engagement.svg",
+      "title": "Mobile Engagement",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "module",
+      "file": "module.svg",
+      "title": "Module",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "power",
+      "file": "power.svg",
+      "title": "Power",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "power-up",
+      "file": "power-up.svg",
+      "title": "Power Up",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "powershell",
+      "file": "powershell.svg",
+      "title": "Powershell",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "preview-features",
+      "file": "preview-features.svg",
+      "title": "Preview Features",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "process-explorer",
+      "file": "process-explorer.svg",
+      "title": "Process Explorer",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "production-ready-database",
+      "file": "production-ready-database.svg",
+      "title": "Production Ready Database",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "quickstart-center",
+      "file": "quickstart-center.svg",
+      "title": "Quickstart Center",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "recent",
+      "file": "recent.svg",
+      "title": "Recent",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "region-management",
+      "file": "region-management.svg",
+      "title": "Region Management",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "reservations",
+      "file": "reservations.svg",
+      "title": "Reservations",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-explorer",
+      "file": "resource-explorer.svg",
+      "title": "Resource Explorer",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-group-list",
+      "file": "resource-group-list.svg",
+      "title": "Resource Group List",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-linked",
+      "file": "resource-linked.svg",
+      "title": "Resource Linked",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "scheduler",
+      "file": "scheduler.svg",
+      "title": "Scheduler",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "search",
+      "file": "search.svg",
+      "title": "Search",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "search-grid",
+      "file": "search-grid.svg",
+      "title": "Search Grid",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "server-farm",
+      "file": "server-farm.svg",
+      "title": "Server Farm",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ssd",
+      "file": "ssd.svg",
+      "title": "SSD",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-azure-files",
+      "file": "storage-azure-files.svg",
+      "title": "Storage Azure Files",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-container",
+      "file": "storage-container.svg",
+      "title": "Storage Container",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-queue",
+      "file": "storage-queue.svg",
+      "title": "Storage Queue",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "table",
+      "file": "table.svg",
+      "title": "Table",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "tag",
+      "file": "tag.svg",
+      "title": "Tag",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "tags",
+      "file": "tags.svg",
+      "title": "Tags",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "templates",
+      "file": "templates.svg",
+      "title": "Templates",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "tfs-vc-repository",
+      "file": "tfs-vc-repository.svg",
+      "title": "TFS VC Repository",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "toolbox",
+      "file": "toolbox.svg",
+      "title": "Toolbox",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "troubleshoot",
+      "file": "troubleshoot.svg",
+      "title": "Troubleshoot",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "versions",
+      "file": "versions.svg",
+      "title": "Versions",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "web-slots",
+      "file": "web-slots.svg",
+      "title": "Web Slots",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "web-test",
+      "file": "web-test.svg",
+      "title": "Web Test",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "website-power",
+      "file": "website-power.svg",
+      "title": "Website Power",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "website-staging",
+      "file": "website-staging.svg",
+      "title": "Website Staging",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workbooks-10851",
+      "file": "workbooks-10851.svg",
+      "title": "Workbooks",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workflow",
+      "file": "workflow.svg",
+      "title": "Workflow",
+      "category": "general",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ai-at-edge",
+      "file": "ai-at-edge.svg",
+      "title": "AI at Edge",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-kubernetes",
+      "file": "arc-kubernetes.svg",
+      "title": "Arc Kubernetes",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-local",
+      "file": "azure-local.svg",
+      "title": "Azure Local",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-monitor-pipeline",
+      "file": "azure-monitor-pipeline.svg",
+      "title": "Azure Monitor Pipeline",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-operator-5g-core",
+      "file": "azure-operator-5g-core.svg",
+      "title": "Azure Operator 5G Core",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-operator-insights",
+      "file": "azure-operator-insights.svg",
+      "title": "Azure Operator Insights",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-operator-nexus",
+      "file": "azure-operator-nexus.svg",
+      "title": "Azure Operator Nexus",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-operator-service-manager",
+      "file": "azure-operator-service-manager.svg",
+      "title": "Azure Operator Service Manager",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-programmable-connectivity",
+      "file": "azure-programmable-connectivity.svg",
+      "title": "Azure Programmable Connectivity",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "edge-storage-accelerator",
+      "file": "edge-storage-accelerator.svg",
+      "title": "Edge Storage Accelerator",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "workload-orchestration",
+      "file": "workload-orchestration.svg",
+      "title": "Workload Orchestration",
+      "category": "hybrid + multicloud",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "active-directory-connect-health",
+      "file": "active-directory-connect-health.svg",
+      "title": "Active Directory Connect Health",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "administrative-units",
+      "file": "administrative-units.svg",
+      "title": "Administrative Units",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "api-proxy",
+      "file": "api-proxy.svg",
+      "title": "API Proxy",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-registrations",
+      "file": "app-registrations.svg",
+      "title": "App Registrations",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-ad-b2c",
+      "file": "azure-ad-b2c.svg",
+      "title": "Azure AD B2C",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-information-protection",
+      "file": "azure-information-protection.svg",
+      "title": "Azure Information Protection",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-connect",
+      "file": "entra-connect.svg",
+      "title": "Entra Connect",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-connect-health",
+      "file": "entra-connect-health.svg",
+      "title": "Entra Connect Health",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-connect-sync",
+      "file": "entra-connect-sync.svg",
+      "title": "Entra Connect Sync",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-domain-services",
+      "file": "entra-domain-services.svg",
+      "title": "Entra Domain Services",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-global-secure-access",
+      "file": "entra-global-secure-access.svg",
+      "title": "Entra Global Secure Access",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-identity-custom-roles",
+      "file": "entra-identity-custom-roles.svg",
+      "title": "Entra Identity Custom Roles",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-identity-licenses",
+      "file": "entra-identity-licenses.svg",
+      "title": "Entra Identity Licenses",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-identity-roles-and-administrators",
+      "file": "entra-identity-roles-and-administrators.svg",
+      "title": "Entra Identity Roles and Administrators",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-internet-access",
+      "file": "entra-internet-access.svg",
+      "title": "Entra Internet Access",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-managed-identities",
+      "file": "entra-managed-identities.svg",
+      "title": "Entra Managed Identities",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-private-access",
+      "file": "entra-private-access.svg",
+      "title": "Entra Private Access",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-privleged-identity-management",
+      "file": "entra-privleged-identity-management.svg",
+      "title": "Entra Privleged Identity Management",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-verified-id",
+      "file": "entra-verified-id.svg",
+      "title": "Entra Verified ID",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "external-id",
+      "file": "external-id.svg",
+      "title": "external id",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "external-id-modified",
+      "file": "external-id-modified.svg",
+      "title": "external id modified",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "external-identities",
+      "file": "external-identities.svg",
+      "title": "External Identities",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "groups",
+      "file": "groups.svg",
+      "title": "Groups",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "identity-governance",
+      "file": "identity-governance.svg",
+      "title": "Identity Governance",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "multi-factor-authentication",
+      "file": "multi-factor-authentication.svg",
+      "title": "Multi Factor Authentication",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "multi-tenancy",
+      "file": "multi-tenancy.svg",
+      "title": "Multi Tenancy",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "security",
+      "file": "security.svg",
+      "title": "Security",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "tenant-properties",
+      "file": "tenant-properties.svg",
+      "title": "Tenant Properties",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "user-settings",
+      "file": "user-settings.svg",
+      "title": "User Settings",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "user-subscriptions",
+      "file": "user-subscriptions.svg",
+      "title": "User Subscriptions",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "verifiable-credentials",
+      "file": "verifiable-credentials.svg",
+      "title": "Verifiable Credentials",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "verification-as-a-service",
+      "file": "verification-as-a-service.svg",
+      "title": "Verification As A Service",
+      "category": "identity",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-api-for-fhir",
+      "file": "azure-api-for-fhir.svg",
+      "title": "Azure API for FHIR",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-databox-gateway",
+      "file": "azure-databox-gateway.svg",
+      "title": "Azure Databox Gateway",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "business-process-tracking",
+      "file": "business-process-tracking.svg",
+      "title": "Business Process Tracking",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "event-grid-subscriptions",
+      "file": "event-grid-subscriptions.svg",
+      "title": "Event Grid Subscriptions",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "integration-accounts",
+      "file": "integration-accounts.svg",
+      "title": "Integration Accounts",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "integration-environments",
+      "file": "integration-environments.svg",
+      "title": "Integration Environments",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "integration-service-environments",
+      "file": "integration-service-environments.svg",
+      "title": "Integration Service Environments",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "logic-apps-custom-connector",
+      "file": "logic-apps-custom-connector.svg",
+      "title": "Logic Apps Custom Connector",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "logic-apps-template",
+      "file": "logic-apps-template.svg",
+      "title": "Logic Apps Template",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "partner-namespace",
+      "file": "partner-namespace.svg",
+      "title": "Partner Namespace",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "partner-registration",
+      "file": "partner-registration.svg",
+      "title": "Partner Registration",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "partner-topic",
+      "file": "partner-topic.svg",
+      "title": "Partner Topic",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "pubsub",
+      "file": "pubsub.svg",
+      "title": "pubsub",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sendgrid-accounts",
+      "file": "sendgrid-accounts.svg",
+      "title": "SendGrid Accounts",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "software-as-a-service",
+      "file": "software-as-a-service.svg",
+      "title": "Software as a Service",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storsimple-device-managers",
+      "file": "storsimple-device-managers.svg",
+      "title": "StorSimple Device Managers",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "system-topic",
+      "file": "system-topic.svg",
+      "title": "System Topic",
+      "category": "integration",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "client-apps",
+      "file": "client-apps.svg",
+      "title": "Client Apps",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-compliance",
+      "file": "device-compliance.svg",
+      "title": "Device Compliance",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-configuration",
+      "file": "device-configuration.svg",
+      "title": "Device Configuration",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-enrollment",
+      "file": "device-enrollment.svg",
+      "title": "Device Enrollment",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-security-apple",
+      "file": "device-security-apple.svg",
+      "title": "Device Security Apple",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-security-google",
+      "file": "device-security-google.svg",
+      "title": "Device Security Google",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-security-windows",
+      "file": "device-security-windows.svg",
+      "title": "Device Security Windows",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "devices",
+      "file": "devices.svg",
+      "title": "Devices",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ebooks",
+      "file": "ebooks.svg",
+      "title": "eBooks",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "engage-center-connect",
+      "file": "engage-center-connect.svg",
+      "title": "Engage Center Connect",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "exchange-access",
+      "file": "exchange-access.svg",
+      "title": "Exchange Access",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "intune",
+      "file": "intune.svg",
+      "title": "Intune",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "intune-app-protection",
+      "file": "intune-app-protection.svg",
+      "title": "Intune App Protection",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "intune-for-education",
+      "file": "intune-for-education.svg",
+      "title": "Intune For Education",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "mindaro",
+      "file": "mindaro.svg",
+      "title": "Mindaro",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "security-baselines",
+      "file": "security-baselines.svg",
+      "title": "Security Baselines",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "software-updates",
+      "file": "software-updates.svg",
+      "title": "Software Updates",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "tenant-status",
+      "file": "tenant-status.svg",
+      "title": "Tenant Status",
+      "category": "intune",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-stack-hci-sizer",
+      "file": "azure-stack-hci-sizer.svg",
+      "title": "Azure Stack HCI Sizer",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-provisioning-services",
+      "file": "device-provisioning-services.svg",
+      "title": "Device Provisioning Services",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "hybrid-connectivity-hub",
+      "file": "hybrid-connectivity-hub.svg",
+      "title": "Hybrid Connectivity Hub",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "industrial-iot",
+      "file": "industrial-iot.svg",
+      "title": "Industrial IoT",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "notification-hub-namespaces",
+      "file": "notification-hub-namespaces.svg",
+      "title": "Notification Hub Namespaces",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "stack-hci-premium",
+      "file": "stack-hci-premium.svg",
+      "title": "Stack HCI Premium",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "time-series-data-sets",
+      "file": "time-series-data-sets.svg",
+      "title": "Time Series Data Sets",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "time-series-insights-access-policies",
+      "file": "time-series-insights-access-policies.svg",
+      "title": "Time Series Insights Access Policies",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "time-series-insights-environments",
+      "file": "time-series-insights-environments.svg",
+      "title": "Time Series Insights Environments",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "time-series-insights-event-sources",
+      "file": "time-series-insights-event-sources.svg",
+      "title": "Time Series Insights Event Sources",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "windows10-core-services",
+      "file": "windows10-core-services.svg",
+      "title": "Windows10 Core Services",
+      "category": "iot",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "activity-log",
+      "file": "activity-log.svg",
+      "title": "Activity Log",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-machines",
+      "file": "arc-machines.svg",
+      "title": "Arc Machines",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-lighthouse",
+      "file": "azure-lighthouse.svg",
+      "title": "Azure Lighthouse",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "blueprints",
+      "file": "blueprints.svg",
+      "title": "Blueprints",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "compliance",
+      "file": "compliance.svg",
+      "title": "Compliance",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "customer-lockbox-for-microsoft-azure",
+      "file": "customer-lockbox-for-microsoft-azure.svg",
+      "title": "Customer Lockbox for Microsoft Azure",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "diagnostics-settings",
+      "file": "diagnostics-settings.svg",
+      "title": "Diagnostics Settings",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "education",
+      "file": "education.svg",
+      "title": "Education",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "intune-trends",
+      "file": "intune-trends.svg",
+      "title": "Intune Trends",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "machinesazurearc",
+      "file": "machinesazurearc.svg",
+      "title": "MachinesAzureArc",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-applications-center",
+      "file": "managed-applications-center.svg",
+      "title": "Managed Applications Center",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-desktop",
+      "file": "managed-desktop.svg",
+      "title": "Managed Desktop",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "metrics",
+      "file": "metrics.svg",
+      "title": "Metrics",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "my-customers",
+      "file": "my-customers.svg",
+      "title": "My Customers",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "operation-log-classic",
+      "file": "operation-log-classic.svg",
+      "title": "Operation Log (Classic)",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-graph-explorer",
+      "file": "resource-graph-explorer.svg",
+      "title": "Resource Graph Explorer",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resources-provider",
+      "file": "resources-provider.svg",
+      "title": "Resources Provider",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "scheduler-job-collections",
+      "file": "scheduler-job-collections.svg",
+      "title": "Scheduler Job Collections",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "service-catalog-mad",
+      "file": "service-catalog-mad.svg",
+      "title": "Service Catalog MAD",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "service-group-relationships",
+      "file": "service-group-relationships.svg",
+      "title": "Service Group Relationships",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "service-providers",
+      "file": "service-providers.svg",
+      "title": "Service Providers",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "solutions",
+      "file": "solutions.svg",
+      "title": "Solutions",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "universal-print",
+      "file": "universal-print.svg",
+      "title": "Universal Print",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "user-privacy",
+      "file": "user-privacy.svg",
+      "title": "User Privacy",
+      "category": "management + governance",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "keys",
+      "file": "keys.svg",
+      "title": "Keys",
+      "category": "menu",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "remote-rendering",
+      "file": "remote-rendering.svg",
+      "title": "Remote Rendering",
+      "category": "mixed reality",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "spatial-anchor-accounts",
+      "file": "spatial-anchor-accounts.svg",
+      "title": "Spatial Anchor Accounts",
+      "category": "mixed reality",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "auto-scale",
+      "file": "auto-scale.svg",
+      "title": "Auto Scale",
+      "category": "monitor",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-monitors-for-sap-solutions",
+      "file": "azure-monitors-for-sap-solutions.svg",
+      "title": "Azure Monitors for SAP Solutions",
+      "category": "monitor",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "application-gateway-containers",
+      "file": "application-gateway-containers.svg",
+      "title": "Application Gateway Containers",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "atm-multistack",
+      "file": "atm-multistack.svg",
+      "title": "ATM Multistack",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-communications-gateway",
+      "file": "azure-communications-gateway.svg",
+      "title": "Azure Communications Gateway",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-firewall-manager",
+      "file": "azure-firewall-manager.svg",
+      "title": "Azure Firewall Manager",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-firewall-policy",
+      "file": "azure-firewall-policy.svg",
+      "title": "Azure Firewall Policy",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "connected-cache",
+      "file": "connected-cache.svg",
+      "title": "Connected Cache",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "connections",
+      "file": "connections.svg",
+      "title": "Connections",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dns-multistack",
+      "file": "dns-multistack.svg",
+      "title": "DNS Multistack",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dns-private-resolver",
+      "file": "dns-private-resolver.svg",
+      "title": "DNS Private Resolver",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dns-security-policy",
+      "file": "dns-security-policy.svg",
+      "title": "DNS Security Policy",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "edge-actions",
+      "file": "edge-actions.svg",
+      "title": "Edge Actions",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ip-address-manager",
+      "file": "ip-address-manager.svg",
+      "title": "IP Address manager",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ip-groups",
+      "file": "ip-groups.svg",
+      "title": "IP Groups",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "load-balancer-hub",
+      "file": "load-balancer-hub.svg",
+      "title": "Load Balancer Hub",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "load-balancer-hub-029029174",
+      "file": "load-balancer-hub-029029174.svg",
+      "title": "Load Balancer Hub",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "local-network-gateways",
+      "file": "local-network-gateways.svg",
+      "title": "Local Network Gateways",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "network-foundation-hub",
+      "file": "network-foundation-hub.svg",
+      "title": "Network Foundation Hub",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "network-interfaces",
+      "file": "network-interfaces.svg",
+      "title": "Network Interfaces",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "network-security-hub",
+      "file": "network-security-hub.svg",
+      "title": "Network Security Hub",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "on-premises-data-gateways",
+      "file": "on-premises-data-gateways.svg",
+      "title": "On Premises Data Gateways",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "private-link-service",
+      "file": "private-link-service.svg",
+      "title": "Private Link Service",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "proximity-placement-groups",
+      "file": "proximity-placement-groups.svg",
+      "title": "Proximity Placement Groups",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "public-ip-addresses-classic",
+      "file": "public-ip-addresses-classic.svg",
+      "title": "Public IP Addresses (Classic)",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "public-ip-prefixes",
+      "file": "public-ip-prefixes.svg",
+      "title": "Public IP Prefixes",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "reserved-ip-addresses-classic",
+      "file": "reserved-ip-addresses-classic.svg",
+      "title": "Reserved IP Addresses (Classic)",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-management-private-link",
+      "file": "resource-management-private-link.svg",
+      "title": "Resource Management Private Link",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "route-filters",
+      "file": "route-filters.svg",
+      "title": "Route Filters",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "route-tables",
+      "file": "route-tables.svg",
+      "title": "Route Tables",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "service-endpoint-policies",
+      "file": "service-endpoint-policies.svg",
+      "title": "Service Endpoint Policies",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "spot-vm",
+      "file": "spot-vm.svg",
+      "title": "Spot VM",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "spot-vmss",
+      "file": "spot-vmss.svg",
+      "title": "Spot VMSS",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-networks-classic",
+      "file": "virtual-networks-classic.svg",
+      "title": "Virtual Networks (Classic)",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-router",
+      "file": "virtual-router.svg",
+      "title": "Virtual Router",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-wan-hub",
+      "file": "virtual-wan-hub.svg",
+      "title": "Virtual WAN Hub",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vnet-appliance",
+      "file": "vnet-appliance.svg",
+      "title": "VNet Appliance",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vpnclientwindows",
+      "file": "vpnclientwindows.svg",
+      "title": "VPNClientWindows",
+      "category": "networking",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "030777508-icon-service-service-group-relationships",
+      "file": "030777508-icon-service-service-group-relationships.svg",
+      "title": "030777508  icon service Service Group Relationships",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "aca-sandboxes",
+      "file": "aca-sandboxes.svg",
+      "title": "ACA Sandboxes",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "agentic-web-apps",
+      "file": "agentic-web-apps.svg",
+      "title": "Agentic Web Apps",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ai-gateway",
+      "file": "ai-gateway.svg",
+      "title": "AI Gateway",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ai-manager",
+      "file": "ai-manager.svg",
+      "title": "AI Manager",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-service-builder",
+      "file": "app-service-builder.svg",
+      "title": "App Service Builder",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-access-point",
+      "file": "azure-access-point.svg",
+      "title": "Azure Access Point",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-confidential-clean-rooms",
+      "file": "azure-confidential-clean-rooms.svg",
+      "title": "Azure Confidential Clean Rooms",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-data-sharing",
+      "file": "azure-data-sharing.svg",
+      "title": "Azure Data Sharing",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-data-transfer",
+      "file": "azure-data-transfer.svg",
+      "title": "Azure Data Transfer",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-device-registry",
+      "file": "azure-device-registry.svg",
+      "title": "Azure Device Registry",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-encrypted-transport",
+      "file": "azure-encrypted-transport.svg",
+      "title": "Azure Encrypted Transport",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-horizondb",
+      "file": "azure-horizondb.svg",
+      "title": "Azure HorizonDB",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ddos-custom-policy",
+      "file": "ddos-custom-policy.svg",
+      "title": "DDoS Custom Policy",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "disconnected-operations",
+      "file": "disconnected-operations.svg",
+      "title": "Disconnected Operations",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "microsoft-discovery",
+      "file": "microsoft-discovery.svg",
+      "title": "Microsoft Discovery",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resiliency",
+      "file": "resiliency.svg",
+      "title": "Resiliency",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "toolchain-orchestrator",
+      "file": "toolchain-orchestrator.svg",
+      "title": "Toolchain Orchestrator",
+      "category": "new icons",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "aks-istio",
+      "file": "aks-istio.svg",
+      "title": "AKS Istio",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-compliance-automation",
+      "file": "app-compliance-automation.svg",
+      "title": "App Compliance Automation",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "aquila",
+      "file": "aquila.svg",
+      "title": "Aquila",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-data-services",
+      "file": "arc-data-services.svg",
+      "title": "Arc Data services",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-postgresql",
+      "file": "arc-postgresql.svg",
+      "title": "Arc PostgreSQL",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-sql-managed-instance",
+      "file": "arc-sql-managed-instance.svg",
+      "title": "Arc SQL Managed Instance",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "arc-sql-server",
+      "file": "arc-sql-server.svg",
+      "title": "Arc SQL Server",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "avs-vm",
+      "file": "avs-vm.svg",
+      "title": "AVS VM",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-a",
+      "file": "azure-a.svg",
+      "title": "Azure A",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-center-for-sap",
+      "file": "azure-center-for-sap.svg",
+      "title": "Azure Center for SAP",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-cloud-shell",
+      "file": "azure-cloud-shell.svg",
+      "title": "Azure Cloud Shell",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-consumption-commitment",
+      "file": "azure-consumption-commitment.svg",
+      "title": "Azure Consumption Commitment",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-dev-tunnels",
+      "file": "azure-dev-tunnels.svg",
+      "title": "Azure Dev Tunnels",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-edge-hardware-center",
+      "file": "azure-edge-hardware-center.svg",
+      "title": "Azure Edge Hardware Center",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-enclaves",
+      "file": "azure-enclaves.svg",
+      "title": "Azure Enclaves",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-hpc-workbenches",
+      "file": "azure-hpc-workbenches.svg",
+      "title": "Azure HPC Workbenches",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-monitor-dashboard",
+      "file": "azure-monitor-dashboard.svg",
+      "title": "Azure Monitor Dashboard",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-network-function-manager",
+      "file": "azure-network-function-manager.svg",
+      "title": "Azure Network Function Manager",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-network-function-manager-functions",
+      "file": "azure-network-function-manager-functions.svg",
+      "title": "Azure Network Function Manager Functions",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-orbital",
+      "file": "azure-orbital.svg",
+      "title": "Azure Orbital",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-quotas",
+      "file": "azure-quotas.svg",
+      "title": "Azure Quotas",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-sphere",
+      "file": "azure-sphere.svg",
+      "title": "Azure Sphere",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-storage-mover",
+      "file": "azure-storage-mover.svg",
+      "title": "Azure Storage Mover",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-support-center-blue",
+      "file": "azure-support-center-blue.svg",
+      "title": "Azure Support Center Blue",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-sustainability",
+      "file": "azure-sustainability.svg",
+      "title": "Azure Sustainability",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-video-indexer",
+      "file": "azure-video-indexer.svg",
+      "title": "Azure Video Indexer",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azureattestation",
+      "file": "azureattestation.svg",
+      "title": "AzureAttestation",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azurite",
+      "file": "azurite.svg",
+      "title": "Azurite",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "backup-vault",
+      "file": "backup-vault.svg",
+      "title": "Backup Vault",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "bare-metal-infrastructure",
+      "file": "bare-metal-infrastructure.svg",
+      "title": "Bare Metal Infrastructure",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "breeze",
+      "file": "breeze.svg",
+      "title": "Breeze",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "capacity-reservation-groups",
+      "file": "capacity-reservation-groups.svg",
+      "title": "Capacity Reservation Groups",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "central-service-instance-for-sap",
+      "file": "central-service-instance-for-sap.svg",
+      "title": "Central Service Instance For SAP",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ceres",
+      "file": "ceres.svg",
+      "title": "Ceres",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cloud-services-extended-support",
+      "file": "cloud-services-extended-support.svg",
+      "title": "Cloud Services (extended support)",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "community-images",
+      "file": "community-images.svg",
+      "title": "Community Images",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "compliance-center",
+      "file": "compliance-center.svg",
+      "title": "Compliance Center",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "confidential-ledgers",
+      "file": "confidential-ledgers.svg",
+      "title": "Confidential Ledgers",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "connected-vehicle-platform",
+      "file": "connected-vehicle-platform.svg",
+      "title": "Connected Vehicle Platform",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "cost-export",
+      "file": "cost-export.svg",
+      "title": "Cost Export",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "custom-ip-prefix",
+      "file": "custom-ip-prefix.svg",
+      "title": "Custom IP Prefix",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dashboard-hub",
+      "file": "dashboard-hub.svg",
+      "title": "Dashboard Hub",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-collection-rules",
+      "file": "data-collection-rules.svg",
+      "title": "Data Collection Rules",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "database-instance-for-sap",
+      "file": "database-instance-for-sap.svg",
+      "title": "Database Instance For SAP",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "dedicated-hsm",
+      "file": "dedicated-hsm.svg",
+      "title": "Dedicated HSM",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-cm-local-manager",
+      "file": "defender-cm-local-manager.svg",
+      "title": "Defender CM Local Manager",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-dcs-controller",
+      "file": "defender-dcs-controller.svg",
+      "title": "Defender DCS Controller",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-distributer-control-system",
+      "file": "defender-distributer-control-system.svg",
+      "title": "Defender Distributer Control System",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-engineering-station",
+      "file": "defender-engineering-station.svg",
+      "title": "Defender Engineering Station",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-external-management",
+      "file": "defender-external-management.svg",
+      "title": "Defender External Management",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-freezer-monitor",
+      "file": "defender-freezer-monitor.svg",
+      "title": "Defender Freezer Monitor",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-historian",
+      "file": "defender-historian.svg",
+      "title": "Defender Historian",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-hmi",
+      "file": "defender-hmi.svg",
+      "title": "Defender HMI",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-industrial-packaging-system",
+      "file": "defender-industrial-packaging-system.svg",
+      "title": "Defender Industrial Packaging System",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-industrial-printer",
+      "file": "defender-industrial-printer.svg",
+      "title": "Defender Industrial Printer",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-industrial-robot",
+      "file": "defender-industrial-robot.svg",
+      "title": "Defender Industrial Robot",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-industrial-scale-system",
+      "file": "defender-industrial-scale-system.svg",
+      "title": "Defender Industrial Scale System",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-marquee",
+      "file": "defender-marquee.svg",
+      "title": "Defender Marquee",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-meter",
+      "file": "defender-meter.svg",
+      "title": "Defender Meter",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-plc",
+      "file": "defender-plc.svg",
+      "title": "Defender PLC",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-pneumatic-device",
+      "file": "defender-pneumatic-device.svg",
+      "title": "Defender Pneumatic Device",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-programable-board",
+      "file": "defender-programable-board.svg",
+      "title": "Defender Programable Board",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-relay",
+      "file": "defender-relay.svg",
+      "title": "Defender Relay",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-robot-controller",
+      "file": "defender-robot-controller.svg",
+      "title": "Defender Robot Controller",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-rtu",
+      "file": "defender-rtu.svg",
+      "title": "Defender RTU",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-sensor",
+      "file": "defender-sensor.svg",
+      "title": "Defender Sensor",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-slot",
+      "file": "defender-slot.svg",
+      "title": "Defender Slot",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "defender-web-guiding-system",
+      "file": "defender-web-guiding-system.svg",
+      "title": "Defender Web Guiding System",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "device-update-iot-hub",
+      "file": "device-update-iot-hub.svg",
+      "title": "Device Update IoT Hub",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "disk-pool",
+      "file": "disk-pool.svg",
+      "title": "Disk Pool",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "edge-management",
+      "file": "edge-management.svg",
+      "title": "Edge Management",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "exchange-on-premises-access",
+      "file": "exchange-on-premises-access.svg",
+      "title": "Exchange On Premises Access",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "express-route-traffic-collector",
+      "file": "express-route-traffic-collector.svg",
+      "title": "Express Route Traffic Collector",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "expressroute-direct",
+      "file": "expressroute-direct.svg",
+      "title": "ExpressRoute Direct",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "fhir-service",
+      "file": "fhir-service.svg",
+      "title": "FHIR Service",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "fiji",
+      "file": "fiji.svg",
+      "title": "Fiji",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "hdi-aks-cluster",
+      "file": "hdi-aks-cluster.svg",
+      "title": "HDI AKS Cluster",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "icm-troubleshooting",
+      "file": "icm-troubleshooting.svg",
+      "title": "IcM Troubleshooting",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "internet-analyzer-profiles",
+      "file": "internet-analyzer-profiles.svg",
+      "title": "Internet Analyzer Profiles",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "log-analytics-query-pack",
+      "file": "log-analytics-query-pack.svg",
+      "title": "Log Analytics Query Pack",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "medtech-service",
+      "file": "medtech-service.svg",
+      "title": "MedTech Service",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "mission-landing-zone",
+      "file": "mission-landing-zone.svg",
+      "title": "Mission Landing Zone",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "mobile-networks",
+      "file": "mobile-networks.svg",
+      "title": "Mobile Networks",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "modular-data-center",
+      "file": "modular-data-center.svg",
+      "title": "Modular Data Center",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "monitor-health-models",
+      "file": "monitor-health-models.svg",
+      "title": "Monitor Health Models",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "network-managers",
+      "file": "network-managers.svg",
+      "title": "Network Managers",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "network-security-perimeters",
+      "file": "network-security-perimeters.svg",
+      "title": "Network Security Perimeters",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "open-supply-chain-platform",
+      "file": "open-supply-chain-platform.svg",
+      "title": "Open Supply Chain Platform",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "osconfig",
+      "file": "osconfig.svg",
+      "title": "OSConfig",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "peering-service",
+      "file": "peering-service.svg",
+      "title": "Peering Service",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "peerings",
+      "file": "peerings.svg",
+      "title": "Peerings",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "reserved-capacity",
+      "file": "reserved-capacity.svg",
+      "title": "Reserved Capacity",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-guard",
+      "file": "resource-guard.svg",
+      "title": "Resource Guard",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "resource-mover",
+      "file": "resource-mover.svg",
+      "title": "Resource Mover",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "rtos",
+      "file": "rtos.svg",
+      "title": "RTOS",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "savings-plans",
+      "file": "savings-plans.svg",
+      "title": "Savings Plans",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "scvmm-management-servers",
+      "file": "scvmm-management-servers.svg",
+      "title": "SCVMM Management Servers",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "sonic-dash",
+      "file": "sonic-dash.svg",
+      "title": "Sonic Dash",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "ssh-keys",
+      "file": "ssh-keys.svg",
+      "title": "SSH Keys",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-functions",
+      "file": "storage-functions.svg",
+      "title": "Storage Functions",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "targets-management",
+      "file": "targets-management.svg",
+      "title": "Targets Management",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "template-specs",
+      "file": "template-specs.svg",
+      "title": "Template Specs",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "test-base",
+      "file": "test-base.svg",
+      "title": "Test Base",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "update-management-center",
+      "file": "update-management-center.svg",
+      "title": "Update Management Center",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "video-analyzers",
+      "file": "video-analyzers.svg",
+      "title": "Video Analyzers",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-instance-for-sap",
+      "file": "virtual-instance-for-sap.svg",
+      "title": "Virtual Instance for SAP",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "virtual-visits-builder",
+      "file": "virtual-visits-builder.svg",
+      "title": "Virtual Visits Builder",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vm-app-definitions",
+      "file": "vm-app-definitions.svg",
+      "title": "VM App Definitions",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vm-app-versions",
+      "file": "vm-app-versions.svg",
+      "title": "VM App Versions",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "vm-image-version",
+      "file": "vm-image-version.svg",
+      "title": "VM Image Version",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "wac",
+      "file": "wac.svg",
+      "title": "WAC",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "wac-installer",
+      "file": "wac-installer.svg",
+      "title": "WAC Installer",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "web-app-database",
+      "file": "web-app-database.svg",
+      "title": "Web App + Database",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "web-jobs",
+      "file": "web-jobs.svg",
+      "title": "Web Jobs",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "windows-notification-services",
+      "file": "windows-notification-services.svg",
+      "title": "Windows Notification Services",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "worker-container-app",
+      "file": "worker-container-app.svg",
+      "title": "Worker Container App",
+      "category": "other",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "application-security-groups",
+      "file": "application-security-groups.svg",
+      "title": "Application Security Groups",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "conditional-access",
+      "file": "conditional-access.svg",
+      "title": "Conditional Access",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "detonation",
+      "file": "detonation.svg",
+      "title": "Detonation",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-identity-risky-signins",
+      "file": "entra-identity-risky-signins.svg",
+      "title": "Entra Identity Risky Signins",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "entra-identity-risky-users",
+      "file": "entra-identity-risky-users.svg",
+      "title": "Entra Identity Risky Users",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "extendedsecurityupdates",
+      "file": "extendedsecurityupdates.svg",
+      "title": "ExtendedSecurityUpdates",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "identity-secure-score",
+      "file": "identity-secure-score.svg",
+      "title": "Identity Secure Score",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "microsoft-defender-easm",
+      "file": "microsoft-defender-easm.svg",
+      "title": "Microsoft Defender EASM",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "microsoft-defender-for-iot",
+      "file": "microsoft-defender-for-iot.svg",
+      "title": "Microsoft Defender for IoT",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "multifactor-authentication",
+      "file": "multifactor-authentication.svg",
+      "title": "Multifactor Authentication",
+      "category": "security",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-hcp-cache",
+      "file": "azure-hcp-cache.svg",
+      "title": "Azure HCP Cache",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-share-invitations",
+      "file": "data-share-invitations.svg",
+      "title": "Data Share Invitations",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-shares",
+      "file": "data-shares.svg",
+      "title": "Data Shares",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "data-virtualization",
+      "file": "data-virtualization.svg",
+      "title": "Data Virtualization",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "import-export-jobs",
+      "file": "import-export-jobs.svg",
+      "title": "Import Export Jobs",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "managed-file-shares",
+      "file": "managed-file-shares.svg",
+      "title": "Managed File Shares",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-accounts-classic",
+      "file": "storage-accounts-classic.svg",
+      "title": "Storage Accounts (Classic)",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-actions",
+      "file": "storage-actions.svg",
+      "title": "Storage Actions",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-explorer",
+      "file": "storage-explorer.svg",
+      "title": "Storage Explorer",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-hubs",
+      "file": "storage-hubs.svg",
+      "title": "Storage Hubs",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storage-sync-services",
+      "file": "storage-sync-services.svg",
+      "title": "Storage Sync Services",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "storsimple-data-managers",
+      "file": "storsimple-data-managers.svg",
+      "title": "StorSimple Data Managers",
+      "category": "storage",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "api-center",
+      "file": "api-center.svg",
+      "title": "API Center",
+      "category": "web",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-space",
+      "file": "app-space.svg",
+      "title": "App Space",
+      "category": "web",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "app-space-component",
+      "file": "app-space-component.svg",
+      "title": "App Space Component",
+      "category": "web",
+      "aliases": [],
+      "curated": false
+    },
+    {
+      "id": "azure-media-service",
+      "file": "azure-media-service.svg",
+      "title": "Azure Media Service",
+      "category": "web",
+      "aliases": [],
+      "curated": false
+    }
+  ]
+}
