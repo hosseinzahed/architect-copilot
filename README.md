@@ -80,7 +80,7 @@ after `extensions_reload` for extension code).
 
 | Workflow | Runs | What it does |
 |---|---|---|
-| [CI](.github/workflows/ci.yml) | Pull requests, pushes to `main`, weekly, manual | `npm run check` on Linux, Windows and macOS (Node 22) plus Linux on Node 24 and 26; the canvas e2e in Chrome (screenshots uploaded as an artifact); `npm run runtime-check` against the latest Copilot CLI from npm. The weekly run catches CLI releases that break the plugin. |
+| [CI](.github/workflows/ci.yml) | Pull requests, pushes to `main`, weekly, manual | `npm run check` on Linux, Windows and macOS (Node 22) plus Linux on Node 24 and 26; the canvas e2e in Chrome on Linux and Edge on Windows (screenshots uploaded as artifacts); `npm run runtime-check` against the latest Copilot CLI from npm. The weekly run catches CLI releases that break the plugin. |
 | [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `main`, weekly | Code scanning for the JavaScript sources and the workflows (vendored libraries and icons excluded). |
 | [Release](.github/workflows/release.yml) | Tags `v*.*.*` | Checks the tag matches `plugin.json` and the marketplace entry, runs `npm run check`, and publishes a GitHub release with `architect-copilot-<version>.zip` and its SHA-256. |
 

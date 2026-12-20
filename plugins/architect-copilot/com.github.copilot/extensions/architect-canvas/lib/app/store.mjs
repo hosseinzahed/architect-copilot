@@ -54,32 +54,83 @@ export function resolveRepoRoot(start) {
   return path.resolve(start);
 }
 
+/** @type {Map<string, Promise<unknown>>} */
+const fileLocks = new Map();
+
 /**
+ * Run `fn` after every earlier store operation on the same file has settled. Windows cannot replace
+ * a file that is open, so a rename over a file that another request is reading fails with EPERM;
+ * every store read and write of a path goes through this lock. Keys are case-folded because
+ * Windows and macOS paths are case-insensitive (on Linux this only over-serializes).
+ * @template T
  * @param {string} file
- * @param {string | Buffer} content
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
  */
-async function writeAtomic(file, content) {
-  await mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
-  try {
-    await writeFile(tmp, content);
-    await rename(tmp, file);
-  } catch (error) {
-    await rm(tmp, { force: true }).catch(() => undefined);
-    throw error;
+export function withFileLock(file, fn) {
+  const key = path.resolve(file).toLowerCase();
+  const run = (fileLocks.get(key) ?? Promise.resolve()).then(fn);
+  const tail = run.catch(() => undefined);
+  fileLocks.set(key, tail);
+  void tail.then(() => {
+    if (fileLocks.get(key) === tail) fileLocks.delete(key);
+  });
+  return run;
+}
+
+const RETRYABLE_RENAME = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/**
+ * Rename with bounded backoff for files held open outside this process (antivirus, editors, git).
+ * @param {string} from
+ * @param {string} to
+ */
+async function renameWithRetry(from, to) {
+  let delay = 10;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      const code = /** @type {NodeJS.ErrnoException} */ (error).code ?? "";
+      if (attempt >= 8 || !RETRYABLE_RENAME.has(code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, 250);
+    }
   }
 }
 
 /**
  * @param {string} file
+ * @param {string | Buffer} content
  */
-async function readText(file) {
-  try {
-    return await readFile(file, "utf8");
-  } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return null;
-    throw error;
-  }
+function writeAtomic(file, content) {
+  return withFileLock(file, async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
+    try {
+      await writeFile(tmp, content);
+      await renameWithRetry(tmp, file);
+    } catch (error) {
+      await rm(tmp, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  });
+}
+
+/**
+ * @param {string} file
+ * @returns {Promise<string | null>}
+ */
+function readText(file) {
+  return withFileLock(file, async () => {
+    try {
+      return await readFile(file, "utf8");
+    } catch (error) {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return null;
+      throw error;
+    }
+  });
 }
 
 export class DesignStore extends EventEmitter {
@@ -259,7 +310,7 @@ export class DesignStore extends EventEmitter {
       const match = /^v(\d+)\.json$/.exec(file);
       if (!match) continue;
       try {
-        const snap = JSON.parse(await readFile(path.join(this.versionsDir(slug), file), "utf8"));
+        const snap = JSON.parse((await readText(path.join(this.versionsDir(slug), file))) ?? "");
         out.push({ version: Number(match[1]), by: snap.by, summary: snap.summary, createdAt: snap.createdAt });
       } catch {
         // Skip corrupt snapshots.

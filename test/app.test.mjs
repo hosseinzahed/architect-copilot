@@ -10,7 +10,7 @@ import path from "node:path";
 import { EXT_DIR, importExt } from "./helpers.mjs";
 
 const { buildManifest, TOOL_DECLARATIONS, CANVAS_DECLARATION } = await importExt("lib/app/manifest.mjs");
-const { DesignStore, resolveRepoRoot, isValidSlug } = await importExt("lib/app/store.mjs");
+const { DesignStore, resolveRepoRoot, isValidSlug, withFileLock } = await importExt("lib/app/store.mjs");
 const { createDesignService, decodeExport } = await importExt("lib/app/service.mjs");
 const { createToolHandlers } = await importExt("lib/app/tools.mjs");
 const { CanvasHost, CONTENT_SECURITY_POLICY, oneLine } = await importExt("lib/app/canvas.mjs");
@@ -156,6 +156,69 @@ test("design lifecycle: create, render, patch, conflict, user edit, assess, sequ
 
     const listing = await service.listDesigns();
     assert.equal(listing[0].source, "acme/shop#42");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("withFileLock serializes operations on one file and leaves other files concurrent", async () => {
+  /** @type {string[]} */
+  const log = [];
+  const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+  const op = (/** @type {string} */ file, /** @type {string} */ name, /** @type {number} */ ms) =>
+    withFileLock(file, async () => {
+      log.push(`start ${name}`);
+      await sleep(ms);
+      log.push(`end ${name}`);
+      if (name === "a1") throw new Error("a1 failed");
+    });
+  const dir = path.join(os.tmpdir(), "architect-lock");
+  const results = await Promise.allSettled([
+    op(path.join(dir, "model.json"), "a1", 40),
+    op(path.join(dir, "MODEL.json"), "a2", 5),
+    op(path.join(dir, "other.json"), "b1", 5),
+  ]);
+  assert.equal(results[0].status, "rejected");
+  assert.equal(results[1].status, "fulfilled", "a failed operation does not block the next one");
+  assert.ok(log.indexOf("end a1") < log.indexOf("start a2"), `same file (case-insensitive) runs in order: ${log.join(", ")}`);
+  assert.ok(log.indexOf("end b1") < log.indexOf("end a1"), `other files are not blocked: ${log.join(", ")}`);
+});
+
+test("store reads racing writes of the same files never fail or see partial JSON", async () => {
+  // On Windows, replacing a file that another request is reading fails with EPERM unless every
+  // store read and write of a path is serialized; the windows-latest CI job runs this.
+  const { service, cleanup } = await tempRepo();
+  try {
+    const { slug } = await service.createDesign({ title: "Locks" });
+    const store = service.store;
+    /** @type {string[]} */
+    const errors = [];
+    let reads = 0;
+    let stop = false;
+    const reader = async () => {
+      while (!stop) {
+        try {
+          const model = await store.readModel(slug);
+          if (model?.slug !== slug) errors.push("unexpected model content");
+          if (!Array.isArray(await store.readPolicies())) errors.push("unexpected policies content");
+          reads++;
+        } catch (error) {
+          errors.push(/** @type {NodeJS.ErrnoException} */ (error).code ?? String(error));
+        }
+      }
+    };
+    const readers = Array.from({ length: 4 }, reader);
+    for (let i = 0; i < 150; i++) {
+      const model = await store.readModel(slug);
+      model.summary = `write ${i}`;
+      await store.writeModel(model);
+      if (i % 10 === 0) await store.writePolicies([{ category: "test", rule: `rule ${i}`, enabled: true }]);
+    }
+    stop = true;
+    await Promise.all(readers);
+    assert.deepEqual(errors, []);
+    assert.ok(reads > 0);
+    assert.equal((await store.readModel(slug)).summary, "write 149");
   } finally {
     await cleanup();
   }
