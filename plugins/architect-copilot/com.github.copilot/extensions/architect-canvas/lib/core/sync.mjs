@@ -54,21 +54,26 @@ import { makeUniqueId, slugify, str } from "./util.mjs";
 
 const MOVE_THRESHOLD = 2;
 
+const ENTITIES = /** @type {Record<string, string>} */ ({ nbsp: " ", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", amp: "&" });
+
 /**
- * Plain text from a draw.io label (labels may contain HTML when html=1).
+ * Plain text from a draw.io label (labels are HTML when the style has html=1). Tags are removed
+ * until none remain, then entities are decoded in a single pass. The result is plain text: it is
+ * stored in the model and HTML-escaped again whenever it is rendered.
  * @param {string | undefined} value
  */
 export function labelText(value) {
-  return String(value ?? "")
+  let text = String(value ?? "")
     .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<\/(div|p)>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
+    .replace(/<\/(div|p)>/gi, " ");
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^<>]*>/g, "");
+  } while (text !== previous);
+  return text
+    .replace(/[<>]/g, "")
+    .replace(/&(nbsp|lt|gt|quot|apos|#39|amp);/g, (_, name) => ENTITIES[name])
     .replace(/\s+/g, " ")
     .trim();
 }

@@ -240,9 +240,10 @@ test("cells carry round-trip metadata, stable ids and escaped labels", () => {
   };
   const xml = render(data);
   assert.match(xml, /^<mxGraphModel adaptiveColors="auto"/);
-  assert.ok(xml.includes('label="Orders &lt;API&gt;" nodeId="api" provider="azure" service="Azure App Service" iconId="app-service" tier="compute" tooltip="Azure App Service&#10;sku: P1v3"'));
-  assert.match(xml, /value="A &amp; B &quot;quoted&quot; &lt;title&gt;"/);
-  assert.match(xml, /value="R&amp;W"/);
+  // Labels are HTML in draw.io (html=1): HTML-escaped, then XML-escaped.
+  assert.ok(xml.includes('label="Orders &amp;lt;API&amp;gt;" nodeId="api" provider="azure" service="Azure App Service" iconId="app-service" tier="compute" tooltip="Azure App Service&#10;sku: P1v3"'));
+  assert.match(xml, /value="A &amp;amp; B &quot;quoted&quot; &amp;lt;title&amp;gt;"/);
+  assert.match(xml, /value="R&amp;amp;W"/);
   const edgeIds = [...xml.matchAll(/<mxCell id="(edge-[^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(edgeIds).size, 2);
   assert.equal(render(data), xml, "deterministic output");

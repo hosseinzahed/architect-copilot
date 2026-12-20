@@ -72,6 +72,14 @@ export function escapeXml(value) {
 }
 
 /**
+ * Plain text as HTML text content (for draw.io labels, which are HTML when the style has html=1).
+ * @param {string} value
+ */
+export function escapeHtmlText(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
  * Order-preserving de-duplication.
  * @param {string[]} values
  */

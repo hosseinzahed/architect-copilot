@@ -182,7 +182,28 @@ test("sync: a shape duplicated in draw.io becomes a new node and keeps the origi
   assert.equal(again.structural, false, again.summary.join("\n"));
 });
 
+test("sync: labels with HTML-special characters round-trip unchanged", () => {
+  const special = withLayoutMetadata(
+    {
+      title: 'Q&A <beta> "x"',
+      nodes: [
+        { id: "a", label: "Orders <API>", tier: "compute" },
+        { id: "b", label: "R&D <script>alert(1)</script>", tier: "data" },
+      ],
+      connections: [{ from: "a", to: "b", label: "read & write" }],
+      groups: [{ id: "g", label: "<b>zone</b> & co", children: ["a", "b"] }],
+    },
+    null,
+    registry,
+  );
+  const result = diffEditorCells(special, parseCells(generateDrawioXml(special, { registry })), { registry });
+  assert.equal(result.changed, false, result.summary.join("\n"));
+});
+
 test("sync helpers", () => {
   assert.equal(labelText("A<br>B&nbsp;&amp;&nbsp;<i>C</i>"), "A B & C");
+  assert.equal(labelText("x<<b>script>alert(1)<</b>/script>y"), "xalert(1)y", "nested tags leave no fragments");
+  assert.equal(labelText("&amp;lt;b&amp;gt;"), "&lt;b&gt;", "entities are decoded once");
+  assert.equal(labelText("&lt;script&gt;"), "<script>", "escaped text stays text");
   assert.deepEqual(mergeSummaries(["+ A", "Moved: X"], ["+ A", "- B", "Moved: Y, X"]), ["+ A", "- B", "Moved: X, Y"]);
 });

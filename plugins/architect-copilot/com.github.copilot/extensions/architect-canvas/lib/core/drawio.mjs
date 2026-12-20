@@ -5,9 +5,10 @@
 // provider registry (pack icons → allow-listed draw.io library URLs → generic keyword icons →
 // category-colored rounded rectangle). Node, group and title cells carry metadata attributes in
 // <object> wrappers so edits made in draw.io can be mapped back onto the model (see sync.mjs).
+// Labels are plain text in the model but HTML in draw.io (html=1), so they are HTML-escaped.
 import { deflateRawSync } from "node:zlib";
 import { computeLayout, ICON_SIZE, NODE_H, NODE_W, ORIGIN, TITLE_OFFSET } from "./layout.mjs";
-import { escapeXml, hash36 } from "./util.mjs";
+import { escapeHtmlText, escapeXml, hash36 } from "./util.mjs";
 
 /**
  * @typedef {import("./model.mjs").Diagram} Diagram
@@ -105,7 +106,7 @@ export function generateDrawioXml(diagram, options = {}) {
 
   if (diagram.title) {
     cells.push(
-      `<mxCell id="title" value="${escapeXml(diagram.title)}" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;${FONT}resizable=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;" vertex="1" parent="1">` +
+      `<mxCell id="title" value="${escapeXml(escapeHtmlText(diagram.title))}" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;${FONT}resizable=0;whiteSpace=nowrap;overflow=visible;strokeColor=none;fillColor=none;" vertex="1" parent="1">` +
         `<mxGeometry x="${ORIGIN}" y="${ORIGIN}" width="600" height="30" as="geometry"/></mxCell>`,
     );
   }
@@ -123,7 +124,7 @@ export function generateDrawioXml(diagram, options = {}) {
       `rounded=0;arcSize=3;whiteSpace=wrap;html=1;fillColor=${fill};fillOpacity=40;strokeColor=${stroke};strokeWidth=1.5;dashed=1;dashPattern=8 4;` +
       `verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;fontSize=13;${FONT}container=1;collapsible=0;swimlane=0;`;
     cells.push(
-      `<object id="${gid}"${attrString({ label: cluster.label, groupId: cluster.groupId, groupType: cluster.type })}>` +
+      `<object id="${gid}"${attrString({ label: escapeHtmlText(cluster.label), groupId: cluster.groupId, groupType: cluster.type })}>` +
         `<mxCell style="${escapeXml(style)}" vertex="1" parent="1">` +
         `<mxGeometry x="${cluster.x}" y="${cluster.y + titleOffset}" width="${cluster.w}" height="${cluster.h}" as="geometry"/></mxCell></object>`,
     );
@@ -141,7 +142,7 @@ export function generateDrawioXml(diagram, options = {}) {
     const shape = registry.resolveShape?.(node);
     const marked = highlight.has(node.id);
     const attrs = attrString({
-      label: node.label,
+      label: escapeHtmlText(node.label),
       nodeId: node.id,
       provider: node.provider,
       service: node.service,
@@ -182,7 +183,7 @@ export function generateDrawioXml(diagram, options = {}) {
       `edgeStyle=orthogonalEdgeStyle;orthogonalLoop=1;jettySize=auto;rounded=1;strokeWidth=1.5;strokeColor=#666666;` +
       `endArrow=blockThin;endFill=1;fontSize=10;${FONT}labelBackgroundColor=default;html=1;`;
     cells.push(
-      `<mxCell id="${eid}" value="${escapeXml(conn.label ?? "")}" style="${escapeXml(style)}" edge="1" parent="1" source="${src}" target="${tgt}">` +
+      `<mxCell id="${eid}" value="${escapeXml(escapeHtmlText(conn.label ?? ""))}" style="${escapeXml(style)}" edge="1" parent="1" source="${src}" target="${tgt}">` +
         `<mxGeometry relative="1" as="geometry"/></mxCell>`,
     );
   }
