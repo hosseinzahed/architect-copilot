@@ -567,8 +567,12 @@
   /** Save pending editor changes now and wait for every queued save; throw if one failed. */
   async function settleEdits() {
     editor.saveFailure = null;
-    flushPendingSave();
-    await editor.saveChain;
+    while (true) {
+      flushPendingSave();
+      const chain = editor.saveChain;
+      await chain;
+      if (!editor.pendingSave && editor.saveChain === chain) break;
+    }
     if (editor.saveFailure) throw new Error(editor.saveFailure);
   }
 
