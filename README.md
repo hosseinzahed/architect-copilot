@@ -72,9 +72,28 @@ after `extensions_reload` for extension code).
 | `npm test` | Unit and integration tests (`node --test`). |
 | `npm run typecheck` | `tsc --checkJs` over the JSDoc-typed `.mjs` sources. |
 | `npm run generate` | Regenerate `extension.json` (from `lib/app/manifest.mjs`) and the Azure icon catalog skill reference. |
-| `npm run runtime-check` | Boot the real Copilot runtime through the SDK with the plugin loaded and verify discovery, dormancy, agents, skills, tools, canvas actions and agent tool allowlists. No model calls; needs an installed Copilot CLI. |
-| `npm run test:e2e` | Drive the canvas page in Chrome (Playwright) against a draw.io protocol stub. Set `PLAYWRIGHT_CORE` to a `playwright-core` folder and `CHROME` to a Chrome binary. |
+| `npm run runtime-check` | Boot the real Copilot runtime through the SDK with the plugin loaded and verify discovery, dormancy, agents, skills, tools, canvas actions and agent tool allowlists. No model calls; needs an installed Copilot CLI that is signed in (`copilot login`) or a `GITHUB_TOKEN` in the environment, because plugin agents only load in an authenticated runtime. |
+| `npm run test:e2e` | Drive the canvas page in the installed Chrome (Playwright) against a draw.io protocol stub. Use `BROWSER_CHANNEL=msedge` for Edge, `CHROME=<executable>` for another browser, or `DRAWIO=real` for the real editor (needs network access). |
 | `npm run sync:icons:azure` | Re-sync the official Azure icons into the Azure pack. |
+
+## CI and releases
+
+| Workflow | Runs | What it does |
+|---|---|---|
+| [CI](.github/workflows/ci.yml) | Pull requests, pushes to `main`, weekly, manual | `npm run check` on Linux, Windows and macOS (Node 22) plus Linux on Node 24 and 26; the canvas e2e in Chrome (screenshots uploaded as an artifact); `npm run runtime-check` against the latest Copilot CLI from npm. The weekly run catches CLI releases that break the plugin. |
+| [CodeQL](.github/workflows/codeql.yml) | Pull requests, pushes to `main`, weekly | Code scanning for the JavaScript sources and the workflows (vendored libraries and icons excluded). |
+| [Release](.github/workflows/release.yml) | Tags `v*.*.*` | Checks the tag matches `plugin.json` and the marketplace entry, runs `npm run check`, and publishes a GitHub release with `architect-copilot-<version>.zip` and its SHA-256. |
+
+Dependabot keeps the SHA-pinned actions and the dev dependencies up to date.
+
+To release: bump `version` in `plugins/architect-copilot/plugin.json` and `.github/plugin/marketplace.json` (a unit test keeps them in sync), merge to `main`, then tag and push:
+
+```shell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Marketplace installs follow the default branch; the release zip lets users pin a version with `copilot --plugin-dir`.
 
 ## Layout
 
@@ -92,7 +111,7 @@ plugins/architect-copilot/                 # plugin root (Agent Plugins 1.0) —
         ├── lib/providers/                 # registry + packs: generic, azure (icons, rules, NOTICE)
         ├── lib/app/                       # store, service, tools, canvas server, manifest
         └── web/                           # canvas page + vendored marked, DOMPurify, Mermaid
-scripts/                                   # icon sync, generators, runtime check (not shipped)
+scripts/                                   # icon sync, generators, runtime check, release guard (not shipped)
 test/                                      # node:test suites + opt-in browser e2e (not shipped)
 ```
 

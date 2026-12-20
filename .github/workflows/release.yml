@@ -1,0 +1,72 @@
+name: Release
+
+# Push a tag v<version> (matching plugin.json and the marketplace entry) to publish a GitHub
+# release with the packaged plugin. Users keep installing from the marketplace, which serves the
+# default branch; the zip is for pinning a version with `copilot --plugin-dir`.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the tag matches the plugin version
+        id: info
+        run: node scripts/release-info.mjs "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: npm run check
+      - name: Package the plugin
+        env:
+          VERSION: ${{ steps.info.outputs.version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          (cd plugins && zip -rqX "$RUNNER_TEMP/dist/architect-copilot-$VERSION.zip" architect-copilot)
+          (cd "$RUNNER_TEMP/dist" && sha256sum "architect-copilot-$VERSION.zip" > "architect-copilot-$VERSION.zip.sha256")
+          ls -l "$RUNNER_TEMP/dist"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.info.outputs.version }}
+          PRERELEASE: ${{ steps.info.outputs.prerelease }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ## Install
+
+          \`\`\`shell
+          copilot plugin marketplace add ${GITHUB_REPOSITORY}
+          copilot plugin install architect-copilot@architect-copilot
+          \`\`\`
+
+          To pin this version, unzip \`architect-copilot-${VERSION}.zip\` and start Copilot with
+          \`--plugin-dir <unzipped>/architect-copilot\`.
+
+          EOF
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/dist/architect-copilot-$VERSION.zip" \
+            "$RUNNER_TEMP/dist/architect-copilot-$VERSION.zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "architect-copilot $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes \
+            --verify-tag \
+            "${flags[@]}"

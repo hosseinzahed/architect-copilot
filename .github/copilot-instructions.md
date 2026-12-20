@@ -10,12 +10,14 @@ npm run check             # generated files up to date + typecheck + unit tests 
 npm test                  # node --test over test/**/*.test.mjs
 npm run typecheck         # tsc -p jsconfig.json (JSDoc-typed .mjs, // @ts-check)
 npm run generate          # regenerate extension.json and skills/azure-architecture/references/icon-catalog.md
-npm run runtime-check     # real Copilot runtime + plugin, no model calls (needs an installed Copilot CLI)
-npm run test:e2e          # canvas page in Chrome via Playwright against a draw.io protocol stub (opt-in)
+npm run runtime-check     # real Copilot runtime + plugin, no model calls (installed CLI; `copilot login` or GITHUB_TOKEN)
+npm run test:e2e          # canvas page in the installed Chrome via Playwright against a draw.io protocol stub
 npm run sync:icons:azure  # re-sync official Azure icons into the Azure pack
 ```
 
 Run a single test file with `node --test test/<file>.test.mjs`. `node --check <file>.mjs` is a quick syntax check.
+
+CI (`.github/workflows/ci.yml`) runs `npm run check` on Linux, Windows and macOS, the canvas e2e and the runtime check against the latest Copilot CLI; CodeQL scans the sources; pushing a `v<version>` tag runs `release.yml`, which publishes a GitHub release with the zipped plugin. Actions are pinned to commit SHAs (Dependabot updates them).
 
 To install the plugin locally for development (one-time):
 
@@ -73,6 +75,7 @@ flowchart LR
 ## Conventions
 
 - Plain ESM `.mjs` with JSDoc and `// @ts-check`, type-checked by `tsc --checkJs`; no build step and no TypeScript entry files. `types/copilot-sdk.d.ts` holds minimal ambient SDK types.
+- Keep tooling Windows-safe: dynamic imports of file paths must use `pathToFileURL(path).href` (raw `C:\` paths are rejected; tests use `importExt` from `test/helpers.mjs`), and anything that compares or parses checked-out text must normalize `\r\n` to `\n` (Windows checkouts with `core.autocrlf`).
 - Never use `console.log` in extension code (stdout is the JSON-RPC channel). Use `session.log` (the `log` helper in `extension.mjs`).
 - `extension.json` is **generated** from `lib/app/manifest.mjs` (`npm run generate`); `extension.mjs` reads it and spreads each entry, adding only `open`, `onClose` and handlers. Use `"version": 1` (not `schemaVersion`) and `"initialization": "module"`. Any drift between the manifest and the registration fails the first open; `npm run check` fails when `extension.json` is stale.
 - The Azure icon catalog skill reference is generated from the pack (`npm run generate`), so agent-facing icon ids cannot drift from the renderer.
