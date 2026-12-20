@@ -1,7 +1,11 @@
 // @ts-check
 // Browser end-to-end check of the canvas page (opt-in; not part of `npm test`).
 //
-//   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core CHROME=/usr/bin/google-chrome node test/e2e/canvas.e2e.mjs
+//   npm run test:e2e
+//
+// Uses the playwright-core dev dependency (override with PLAYWRIGHT_CORE=<folder>) and the installed
+// Chrome (override with CHROME=<executable> or BROWSER_CHANNEL=msedge). Screenshots go to
+// SCREENSHOTS (default: <tmp>/architect-e2e).
 //
 // The page runs against a real design service and canvas server. Requests to embed.diagrams.net are
 // answered by a stub that implements the draw.io embed JSON protocol (configure → init → load →
@@ -12,15 +16,16 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { EXT_DIR } from "../helpers.mjs";
+import { pathToFileURL } from "node:url";
+import { EXT_DIR, importExt } from "../helpers.mjs";
 
-const { DesignStore } = await import(path.join(EXT_DIR, "lib/app/store.mjs"));
-const { createDesignService } = await import(path.join(EXT_DIR, "lib/app/service.mjs"));
-const { CanvasHost } = await import(path.join(EXT_DIR, "lib/app/canvas.mjs"));
-const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
+const { DesignStore } = await importExt("lib/app/store.mjs");
+const { createDesignService } = await importExt("lib/app/service.mjs");
+const { CanvasHost } = await importExt("lib/app/canvas.mjs");
+const { getDefaultRegistry } = await importExt("lib/providers/index.mjs");
 
 const playwrightPath = process.env.PLAYWRIGHT_CORE ?? "playwright-core";
-const { chromium } = await import(playwrightPath.startsWith("/") ? path.join(playwrightPath, "index.mjs") : playwrightPath);
+const { chromium } = await import(path.isAbsolute(playwrightPath) ? pathToFileURL(path.join(playwrightPath, "index.mjs")).href : playwrightPath);
 const useRealDrawio = process.env.DRAWIO === "real";
 const SCREENSHOTS = process.env.SCREENSHOTS ?? path.join(os.tmpdir(), "architect-e2e");
 
@@ -87,7 +92,9 @@ const service = createDesignService(new DesignStore({ root, scratchDir: path.joi
 /** @type {string[]} */
 const sent = [];
 const host = new CanvasHost({ webDir: path.join(EXT_DIR, "web"), log: (m) => process.stderr.write(`[canvas] ${m}\n`) });
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true });
+const browser = await chromium.launch(
+  process.env.CHROME ? { executablePath: process.env.CHROME, headless: true } : { channel: process.env.BROWSER_CHANNEL ?? "chrome", headless: true },
+);
 /** @type {string[]} */
 const consoleErrors = [];
 let passed = 0;
@@ -346,7 +353,10 @@ try {
 
   await step("no failed requests, console errors or CSP violations", async () => {
     // The only expected failure is the <img src=x> injected into design.md above (sanitized, not executed).
-    const unexpected = notFound.filter((r) => !/\/favicon\.ico$/.test(r) && !/\/x$/.test(r));
+    // The real editor's own requests (e.g. its /notifications endpoint) are out of scope.
+    const unexpected = notFound.filter(
+      (r) => !/\/favicon\.ico$/.test(r) && !/\/x$/.test(r) && !(useRealDrawio && / https:\/\/embed\.diagrams\.net\//.test(r)),
+    );
     assert.deepEqual(unexpected, []);
     const relevant = consoleErrors.filter((e) => !/status of 404/.test(e));
     assert.deepEqual(relevant, []);

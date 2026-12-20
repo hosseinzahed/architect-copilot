@@ -7,14 +7,14 @@ import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { EXT_DIR } from "./helpers.mjs";
+import { EXT_DIR, importExt } from "./helpers.mjs";
 
-const { buildManifest, TOOL_DECLARATIONS, CANVAS_DECLARATION } = await import(path.join(EXT_DIR, "lib/app/manifest.mjs"));
-const { DesignStore, resolveRepoRoot, isValidSlug } = await import(path.join(EXT_DIR, "lib/app/store.mjs"));
-const { createDesignService, decodeExport } = await import(path.join(EXT_DIR, "lib/app/service.mjs"));
-const { createToolHandlers } = await import(path.join(EXT_DIR, "lib/app/tools.mjs"));
-const { CanvasHost, CONTENT_SECURITY_POLICY, oneLine } = await import(path.join(EXT_DIR, "lib/app/canvas.mjs"));
-const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
+const { buildManifest, TOOL_DECLARATIONS, CANVAS_DECLARATION } = await importExt("lib/app/manifest.mjs");
+const { DesignStore, resolveRepoRoot, isValidSlug } = await importExt("lib/app/store.mjs");
+const { createDesignService, decodeExport } = await importExt("lib/app/service.mjs");
+const { createToolHandlers } = await importExt("lib/app/tools.mjs");
+const { CanvasHost, CONTENT_SECURITY_POLICY, oneLine } = await importExt("lib/app/canvas.mjs");
+const { getDefaultRegistry } = await importExt("lib/providers/index.mjs");
 
 async function tempRepo() {
   const root = await mkdtemp(path.join(os.tmpdir(), "architect-test-"));

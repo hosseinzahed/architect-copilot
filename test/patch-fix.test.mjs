@@ -2,12 +2,11 @@
 // Patch and fix tests, ported from archiverge (MIT) diagramTool.test.ts and diagramFix.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { EXT_DIR } from "./helpers.mjs";
+import { importExt } from "./helpers.mjs";
 
-const { applyDiagramPatch, summarizePatchOperations } = await import(path.join(EXT_DIR, "lib/core/patch.mjs"));
-const { fixDiagram } = await import(path.join(EXT_DIR, "lib/core/fix.mjs"));
-const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
+const { applyDiagramPatch, summarizePatchOperations } = await importExt("lib/core/patch.mjs");
+const { fixDiagram } = await importExt("lib/core/fix.mjs");
+const { getDefaultRegistry } = await importExt("lib/providers/index.mjs");
 
 const registry = getDefaultRegistry();
 const current = {

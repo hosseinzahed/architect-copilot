@@ -1,10 +1,18 @@
 // @ts-check
 // Shared test helpers: library paths and small XML geometry readers for generated draw.io XML.
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const EXT_DIR = path.join(ROOT, "plugins", "architect-copilot", "com.github.copilot", "extensions", "architect-canvas");
+
+/**
+ * Import an extension module by its path relative to EXT_DIR. Dynamic import needs a file URL:
+ * raw Windows paths (C:\...) are rejected with ERR_UNSUPPORTED_ESM_URL_SCHEME.
+ * @param {string} relative
+ * @returns {Promise<any>}
+ */
+export const importExt = (relative) => import(pathToFileURL(path.join(EXT_DIR, relative)).href);
 
 /** @param {string} s */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

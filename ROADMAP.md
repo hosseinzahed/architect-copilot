@@ -32,6 +32,14 @@ plan. The core engine is designed so that new provider packs plug in without cor
 - "What-if" comparisons between design alternatives.
 - Drift overlay: compare the design with deployed resources (Azure Resource Graph).
 
+## Known limitations
+
+- **Edge routing.** The ported layout places nodes but leaves edge routing to draw.io's orthogonal
+  style without port constraints or waypoints, so edges can pass through other nodes: for example an
+  API → Key Vault edge crossing the nodes stacked below the API in the same column, or a
+  client → Entra ID edge running through a compute column. Candidate improvements: port constraints
+  (exit/entry sides per tier), generated waypoints around group boxes, or obstacle-aware routing.
+
 ## Diagram and canvas
 
 - Nested groups (e.g. subscription → VNet → subnet) and C4 views (context, container, component).

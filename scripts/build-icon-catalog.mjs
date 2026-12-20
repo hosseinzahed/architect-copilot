@@ -5,13 +5,13 @@
 //   node scripts/build-icon-catalog.mjs --check  exit 1 when it is out of date
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN = path.join(ROOT, "plugins", "architect-copilot");
 const EXT = path.join(PLUGIN, "com.github.copilot", "extensions", "architect-canvas");
-const { azurePack } = await import(path.join(EXT, "lib", "providers", "azure", "index.mjs"));
-const { genericPack } = await import(path.join(EXT, "lib", "providers", "generic", "index.mjs"));
+const { azurePack } = await import(pathToFileURL(path.join(EXT, "lib", "providers", "azure", "index.mjs")).href);
+const { genericPack } = await import(pathToFileURL(path.join(EXT, "lib", "providers", "generic", "index.mjs")).href);
 const target = path.join(PLUGIN, "skills", "azure-architecture", "references", "icon-catalog.md");
 
 /** @param {string} s */
@@ -56,7 +56,8 @@ const content = `${lines.join("\n").trimEnd()}\n`;
 
 if (process.argv.includes("--check")) {
   const current = await readFile(target, "utf8").catch(() => "");
-  if (current !== content) {
+  // Windows checkouts with core.autocrlf have CRLF line endings.
+  if (current.replace(/\r\n/g, "\n") !== content) {
     process.stderr.write("icon-catalog.md is out of date. Run: npm run generate\n");
     process.exit(1);
   }

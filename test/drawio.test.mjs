@@ -3,13 +3,12 @@
 // provider registry and <object>-wrapped cells.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
 import { inflateRawSync } from "node:zlib";
-import { EXT_DIR, absoluteNode, groupCells, nodeCell } from "./helpers.mjs";
+import { absoluteNode, groupCells, nodeCell, importExt } from "./helpers.mjs";
 
-const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
-const { generateDrawioXml, toMxFile, drawioShareUrl, layoutPositionFromCell } = await import(path.join(EXT_DIR, "lib/core/drawio.mjs"));
-const { withLayoutMetadata, computeLayout } = await import(path.join(EXT_DIR, "lib/core/layout.mjs"));
+const { getDefaultRegistry } = await importExt("lib/providers/index.mjs");
+const { generateDrawioXml, toMxFile, drawioShareUrl, layoutPositionFromCell } = await importExt("lib/core/drawio.mjs");
+const { withLayoutMetadata, computeLayout } = await importExt("lib/core/layout.mjs");
 
 const registry = getDefaultRegistry();
 /** @param {any} data */

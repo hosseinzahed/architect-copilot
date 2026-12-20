@@ -3,12 +3,11 @@
 // architectureAssessment.test.ts, plus Azure WAF/CAF pack and generic-only coverage.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { EXT_DIR } from "./helpers.mjs";
+import { importExt } from "./helpers.mjs";
 
-const { validateArchitecture, assessArchitecture, stars } = await import(path.join(EXT_DIR, "lib/core/assess.mjs"));
-const { getDefaultRegistry, createRegistry, genericPack } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
-const { cafNameProblem } = await import(path.join(EXT_DIR, "lib/providers/azure/rules.mjs"));
+const { validateArchitecture, assessArchitecture, stars } = await importExt("lib/core/assess.mjs");
+const { getDefaultRegistry, createRegistry, genericPack } = await importExt("lib/providers/index.mjs");
+const { cafNameProblem } = await importExt("lib/providers/azure/rules.mjs");
 
 const registry = getDefaultRegistry();
 const webApp = {

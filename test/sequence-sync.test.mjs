@@ -2,14 +2,13 @@
 // Sequence tests (ported behavior from archiverge mermaid.ts) and editor-sync diff tests.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { EXT_DIR } from "./helpers.mjs";
+import { importExt } from "./helpers.mjs";
 
-const { generateMermaidSequence, validateMermaidSequence, sanitizeMermaidText, sequenceMarkdown } = await import(path.join(EXT_DIR, "lib/core/sequence.mjs"));
-const { diffEditorCells, labelText, mergeSummaries } = await import(path.join(EXT_DIR, "lib/core/sync.mjs"));
-const { generateDrawioXml } = await import(path.join(EXT_DIR, "lib/core/drawio.mjs"));
-const { withLayoutMetadata } = await import(path.join(EXT_DIR, "lib/core/layout.mjs"));
-const { getDefaultRegistry } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
+const { generateMermaidSequence, validateMermaidSequence, sanitizeMermaidText, sequenceMarkdown } = await importExt("lib/core/sequence.mjs");
+const { diffEditorCells, labelText, mergeSummaries } = await importExt("lib/core/sync.mjs");
+const { generateDrawioXml } = await importExt("lib/core/drawio.mjs");
+const { withLayoutMetadata } = await importExt("lib/core/layout.mjs");
+const { getDefaultRegistry } = await importExt("lib/providers/index.mjs");
 
 const registry = getDefaultRegistry();
 

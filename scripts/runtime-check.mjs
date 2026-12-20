@@ -5,6 +5,9 @@
 //
 //   node scripts/runtime-check.mjs
 //
+// Plugin agents only load in an authenticated runtime: sign in with `copilot login` or set
+// GITHUB_TOKEN. No model calls are made, so in CI the workflow's own token is enough.
+//
 // Environment: COPILOT_CLI_PATH (default: `copilot` on PATH) and COPILOT_SDK_DIR (default: the
 // ~/.cache/copilot/pkg/<platform>/<version>/copilot-sdk matching the CLI version). Not part of `npm test`.
 import { existsSync, readdirSync } from "node:fs";
@@ -12,7 +15,7 @@ import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { execFileSync } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,7 +41,7 @@ function findCli() {
 }
 
 const CLI = findCli();
-const sdk = await import(path.join(findSdk(CLI), "index.js"));
+const sdk = await import(pathToFileURL(path.join(findSdk(CLI), "index.js")).href);
 const { CopilotClient, approveAll } = sdk;
 let failures = 0;
 /**
@@ -87,6 +90,10 @@ const watchdog = setTimeout(() => {
 
 try {
   await client.start();
+  const auth = await client.getAuthStatus?.().catch(() => null);
+  if (auth && auth.isAuthenticated === false) {
+    throw new Error("The Copilot runtime is not authenticated, so plugin agents cannot load. Run `copilot login` or set GITHUB_TOKEN (no model calls are made; a workflow token is enough).");
+  }
   const session = await client.createSession({
     workingDirectory: repo,
     plugins: { directories: [PLUGIN_DIR] },

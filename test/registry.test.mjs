@@ -1,13 +1,12 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
-import { EXT_DIR } from "./helpers.mjs";
+import { importExt } from "./helpers.mjs";
 
-const { createRegistry, getDefaultRegistry, genericPack, azurePack } = await import(path.join(EXT_DIR, "lib/providers/index.mjs"));
-const { isAllowedLibraryUrl } = await import(path.join(EXT_DIR, "lib/providers/registry.mjs"));
-const { normalizeDiagram, checkIntegrity, TIERS } = await import(path.join(EXT_DIR, "lib/core/model.mjs"));
-const { CAPABILITY_IDS } = await import(path.join(EXT_DIR, "lib/core/capabilities.mjs"));
+const { createRegistry, getDefaultRegistry, genericPack, azurePack } = await importExt("lib/providers/index.mjs");
+const { isAllowedLibraryUrl } = await importExt("lib/providers/registry.mjs");
+const { normalizeDiagram, checkIntegrity, TIERS } = await importExt("lib/core/model.mjs");
+const { CAPABILITY_IDS } = await importExt("lib/core/capabilities.mjs");
 
 const registry = getDefaultRegistry();
 
