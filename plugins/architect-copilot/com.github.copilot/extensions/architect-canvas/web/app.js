@@ -386,7 +386,7 @@
     });
     // A newer design, version or highlight was requested meanwhile: this response is stale.
     if (seq !== editor.loadSeq) return;
-    if (!res?.xml || res.slug !== design.slug) {
+    if (!res?.xml || res.slug !== design.slug || ui.slug !== design.slug) {
       // Let the next refresh retry instead of treating this request as loaded.
       editor.requestedKey = null;
       return;
