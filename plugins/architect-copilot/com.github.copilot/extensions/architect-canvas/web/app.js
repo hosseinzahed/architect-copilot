@@ -1386,7 +1386,10 @@
       const slugChanged = view.slug !== ui.slug;
       // The echo of this page's own tab selection: the tab is already shown, and applying an older
       // echo after quicker clicks would flip it back.
-      if (view.viewId && ownViews.delete(view.viewId) && !slugChanged) return;
+      if (view.viewId && ownViews.delete(view.viewId) && !slugChanged) {
+        if (refreshing) void refresh();
+        return;
+      }
       if (slugChanged) editor.viewingVersion = null;
       if (view.tab && view.tab !== ui.tab) {
         ui.tab = view.tab;
