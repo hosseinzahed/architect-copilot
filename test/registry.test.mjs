@@ -102,6 +102,73 @@ test("activePacks follows node providers and target platforms", () => {
   );
 });
 
+test("capabilities: services and explicit icons win over label keywords", () => {
+  const caps = (/** @type {any} */ node) => registry.capabilitiesOf({ id: "n", ...node });
+  // A recognized service keeps its curated capabilities even when its label contains keywords.
+  assert.ok(!caps({ label: "VPN Gateway", service: "Azure VPN Gateway" }).has("entry-point"));
+  // Unrecognized components need specific ingress or CI/CD phrases, not bare words.
+  assert.ok(!caps({ label: "Payment Gateway" }).has("entry-point"));
+  assert.ok(!caps({ label: "Outbound proxy" }).has("entry-point"));
+  assert.ok(caps({ label: "API gateway" }).has("entry-point"));
+  assert.ok(!caps({ label: "Data Pipeline" }).has("ci-cd"));
+  assert.ok(caps({ label: "Deployment pipeline" }).has("ci-cd"));
+  // Workload identities are not user identity providers.
+  assert.ok(!caps({ label: "Managed Identity", service: "Azure Managed Identity" }).has("identity"));
+  assert.ok(!caps({ label: "Workload identity" }).has("identity"));
+  assert.ok(caps({ label: "Identity provider" }).has("identity"));
+  // Explicit generic icons contribute capabilities.
+  assert.ok(caps({ label: "Sign-in", provider: "generic", iconId: "identity" }).has("identity"));
+  assert.ok(caps({ label: "Jobs", provider: "generic", iconId: "queue" }).has("messaging"));
+});
+
+test("capabilities: Front Door and Application Gateway protect ingress only with a WAF", () => {
+  const caps = (/** @type {any} */ node) => registry.capabilitiesOf({ id: "n", ...node });
+  const fd = { label: "Front Door", service: "Azure Front Door" };
+  assert.ok(!caps(fd).has("ingress-protection"));
+  assert.ok(!caps(fd).has("web-application-firewall"));
+  assert.ok(caps({ ...fd, properties: { waf: "Prevention" } }).has("web-application-firewall"));
+  assert.ok(!caps({ ...fd, properties: { waf: "disabled" } }).has("web-application-firewall"));
+  assert.ok(
+    !caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "WAF_v2", waf: "disabled" } }).has("web-application-firewall"),
+    "an explicitly disabled WAF wins over the SKU",
+  );
+  assert.ok(!caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "WAF_v2", waf: "none" } }).has("web-application-firewall"), "any negative value counts");
+  assert.ok(caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "Standard_v2", waf: "none", wafPolicy: "waf-prod" } }).has("web-application-firewall"));
+  assert.ok(caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "WAF_v2" } }).has("ingress-protection"));
+  assert.ok(!caps({ label: "Firewall", service: "Azure Firewall" }).has("web-application-firewall"));
+  assert.ok(caps({ label: "WAF", service: "Azure Web Application Firewall" }).has("web-application-firewall"));
+});
+
+test("platforms: a recognized service activates its pack whatever the icon provider", () => {
+  const node = { id: "a", label: "Orders", provider: "generic", iconId: "api", service: "Azure App Service", tier: "compute" };
+  assert.ok(registry.platformsOf(node).has("azure"));
+  assert.deepEqual(
+    registry.activePacks({ title: "t", nodes: [node], connections: [] }).map((p) => p.id),
+    ["azure"],
+  );
+});
+
+test("platforms: icon ids shared by several packs do not activate a platform", () => {
+  const aws = {
+    title: "AWS",
+    nodes: [
+      { id: "u", label: "Users", iconId: "users", tier: "client" },
+      { id: "b", label: "Browser", provider: "aws", iconId: "browser", tier: "client" },
+      { id: "fn", label: "Orders", service: "AWS Lambda", tier: "compute" },
+    ],
+    connections: [],
+  };
+  assert.deepEqual(registry.activePacks(aws, ["aws"]), []);
+  assert.ok(!registry.platformsOf(aws.nodes[0]).has("azure"));
+  assert.ok(registry.platformsOf({ id: "a", label: "A", provider: "generic", iconId: "app-service" }).has("azure"), "an Azure-only icon still counts");
+});
+
+test("group keywords: logical hubs are not virtual networks", () => {
+  assert.notEqual(registry.inferGroupType({ id: "event-hub", label: "Event Hub" }), "vnet");
+  assert.ok(!registry.isNetworkGroup({ id: "iot-hub", label: "IoT Hub" }));
+  assert.equal(registry.inferGroupType({ id: "hub", label: "Hub network" }), "vnet");
+});
+
 test("normalizeDiagram drops invalid entries, keeps properties and infers providers", () => {
   const diagram = normalizeDiagram(
     {

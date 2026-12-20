@@ -3,6 +3,8 @@
 // Framework (CAF) landing-zone design-area checks. All checks are deterministic heuristics over the
 // structural diagram (services, capabilities, groups and node properties). They produce evidence
 // (node ids) and Microsoft Learn references; the agent adds the cited narrative.
+import { exposedDataStores } from "../../core/capabilities.mjs";
+import { isAffirmative, normalizeText } from "../../core/util.mjs";
 import { CAF_ABBREVIATIONS, STORAGE_ICON_IDS } from "./services.mjs";
 
 const LEARN = "https://learn.microsoft.com";
@@ -46,6 +48,14 @@ const DOCS = {
 };
 
 const ORGANIZATION_GROUP_TYPES = new Set(["management-group", "subscription", "resource-group", "landing-zone"]);
+/**
+ * Data services deployed into the workload's virtual network (VNet injection or VMs): placing them in
+ * a VNet group is evidence of private networking. Other (PaaS) data services keep a public endpoint
+ * until publicNetworkAccess is disabled, even with a private endpoint.
+ */
+const VNET_INJECTED_DATA_ICON_IDS = new Set(["sql-managed-instance", "sql-vm", "managed-cassandra", "netapp-files"]);
+/** properties.identity values that name a managed identity (normalized). */
+const MANAGED_IDENTITY_VALUE = /\b(system ?assigned|user ?assigned|managed( identity)?|workload identity|msi)\b/;
 const REDUNDANCY_KEYS = ["zones", "zone", "availabilityZones", "redundancy", "zoneRedundant", "replication", "geoReplication"];
 
 /**
@@ -65,8 +75,7 @@ function analyze(diagram, registry) {
   const nodes = diagram.nodes ?? [];
   const caps = new Map(nodes.map((n) => [n.id, registry.capabilitiesOf(n)]));
   const tierOf = (/** @type {DiagramNode} */ n) => n.tier || registry.inferTier(n) || "";
-  const providerOf = (/** @type {DiagramNode} */ n) => n.provider ?? registry.inferProvider(n);
-  const azure = nodes.filter((n) => providerOf(n) === "azure");
+  const azure = nodes.filter((n) => registry.platformsOf(n).has("azure"));
   /** @param {string} cap */
   const withCap = (cap) => nodes.filter((n) => caps.get(n.id)?.has(cap));
   /** @param {string} cap */
@@ -77,10 +86,26 @@ function analyze(diagram, registry) {
   const groups = diagram.groups ?? [];
   const networkGroups = groups.filter((g) => registry.isNetworkGroup(g));
   const inNetworkGroup = new Set(networkGroups.flatMap((g) => g.children));
-  /** @param {DiagramNode} n @param {string[]} keys */
-  const declares = (n, keys) => keys.some((k) => Boolean(n.properties?.[k]));
+  /**
+   * The node declares the control as present; "disabled", "none", "false" and similar do not count.
+   * @param {DiagramNode} n @param {string[]} keys
+   */
+  const declares = (n, keys) => keys.some((k) => isAffirmative(n.properties?.[k]));
+  /**
+   * The node records a value (any value) for one of the keys, e.g. a SKU.
+   * @param {DiagramNode} n @param {string[]} keys
+   */
+  const records = (n, keys) => keys.some((k) => String(n.properties?.[k] ?? "").trim() !== "");
   const regions = new Set(nodes.map((n) => n.properties?.region).filter(Boolean));
-  return { nodes, azure, caps, withCap, has, compute, dataStores, clients, groups, networkGroups, inNetworkGroup, declares, regions, tierOf };
+  /** @type {Map<string, Set<string>>} */
+  const neighbors = new Map(nodes.map((n) => [n.id, new Set()]));
+  for (const c of diagram.connections ?? []) {
+    neighbors.get(c.from)?.add(c.to);
+    neighbors.get(c.to)?.add(c.from);
+  }
+  /** @param {DiagramNode} n @param {string} cap */
+  const connectedTo = (n, cap) => [...(neighbors.get(n.id) ?? [])].some((id) => caps.get(id)?.has(cap));
+  return { nodes, azure, caps, withCap, has, compute, dataStores, clients, groups, networkGroups, inNetworkGroup, declares, records, regions, tierOf, connectedTo };
 }
 
 /** @param {DiagramNode[]} nodes */
@@ -164,21 +189,27 @@ export function azurePillarChecks(diagram, ctx) {
     recommendation: "Use Microsoft Entra ID for user and operator authentication (with Conditional Access).",
     reference: DOCS.entra,
   });
-  const reachesProtected = (diagram.connections ?? []).some((c) => {
-    const from = a.nodes.find((n) => n.id === c.from);
-    const to = a.nodes.find((n) => n.id === c.to);
-    return from && to && a.tierOf(from) === "compute" && (a.caps.get(to.id)?.has("data-store") || a.caps.get(to.id)?.has("secrets"));
-  });
-  if (reachesProtected) {
-    const wi = a.withCap("workload-identity");
-    const declared = a.compute.filter((n) => a.declares(n, ["identity", "managedIdentity"]));
+  // Every workload that reaches a data store or a vault needs its own credential-free identity:
+  // a managed identity declared on the node (properties.identity such as "system-assigned", or
+  // properties.managedIdentity) or a connected managed identity. Other identity descriptions, such as
+  // a service principal with a client secret, are stored credentials.
+  const accessors = a.nodes.filter(
+    (n) =>
+      a.tierOf(n) === "compute" &&
+      (diagram.connections ?? []).some((c) => c.from === n.id && (a.caps.get(c.to)?.has("data-store") || a.caps.get(c.to)?.has("secrets"))),
+  );
+  if (accessors.length > 0) {
+    const managed = (/** @type {DiagramNode} */ n) =>
+      a.declares(n, ["managedIdentity"]) || MANAGED_IDENTITY_VALUE.test(normalizeText(String(n.properties?.identity ?? "")));
+    const missing = accessors.filter((n) => !managed(n) && !a.connectedTo(n, "workload-identity"));
     add({
       id: "waf-sec-workload-identity",
       pillar: "security",
       title: "Workloads use managed identities instead of stored credentials",
-      satisfied: wi.length > 0 || (a.compute.length > 0 && declared.length === a.compute.length),
-      nodes: ids(wi.length > 0 ? wi : a.compute),
-      recommendation: "Assign managed identities to compute and grant least-privilege RBAC on data stores and Key Vault.",
+      satisfied: missing.length === 0,
+      nodes: ids(missing.length > 0 ? missing : [...accessors, ...a.withCap("workload-identity")]),
+      recommendation:
+        "Assign a managed identity to each workload that accesses data or secrets (properties.identity, or connect it to a Managed Identity node) and grant least-privilege RBAC.",
       reference: DOCS.managedIdentity,
     });
   }
@@ -193,29 +224,33 @@ export function azurePillarChecks(diagram, ctx) {
     reference: DOCS.keyVault,
   });
   if (a.clients.length > 0 || a.has("entry-point")) {
-    const edge = a.withCap("ingress-protection");
+    // Only a WAF counts here: a network firewall or DDoS protection does not inspect HTTP traffic.
+    const edge = a.withCap("web-application-firewall");
     add({
       id: "waf-sec-edge",
       pillar: "security",
       title: "Public ingress is protected by a web application firewall",
       satisfied: edge.length > 0,
       nodes: ids(edge.length > 0 ? edge : a.withCap("entry-point")),
-      recommendation: "Put Azure Front Door Premium or Application Gateway with a WAF policy in front of public endpoints.",
+      recommendation:
+        "Put Azure Front Door Premium or Application Gateway with a WAF policy in front of public endpoints (record it as properties.waf or a WAF SKU, or draw the WAF policy).",
       reference: DOCS.waf,
     });
   }
   if (a.dataStores.length > 0) {
-    const exposed = a.dataStores.filter(
-      (n) => !a.inNetworkGroup.has(n.id) && String(n.properties?.publicNetworkAccess ?? "").toLowerCase() !== "disabled",
-    );
-    const satisfied = a.has("private-networking") || exposed.length === 0;
+    const iconOf = (/** @type {DiagramNode} */ n) => ctx.registry.serviceOf(n)?.service.iconId ?? n.iconId ?? "";
+    const exposed = exposedDataStores(diagram, a.dataStores, (id) => a.caps.get(id), (g) => ctx.registry.isNetworkGroup(g), {
+      explicitOnly: (n) => !VNET_INJECTED_DATA_ICON_IDS.has(iconOf(n)),
+    });
+    const satisfied = exposed.length === 0;
     add({
       id: "waf-sec-network",
       pillar: "security",
       title: "Data services are reachable only over private networking",
       satisfied,
       nodes: ids(satisfied ? a.dataStores : exposed),
-      recommendation: "Disable public network access on data services and reach them through private endpoints in a virtual network.",
+      recommendation:
+        "Disable public network access on each data service (properties.publicNetworkAccess: disabled) and reach it through a private endpoint; a private endpoint alone does not turn off the public endpoint.",
       reference: DOCS.privateEndpoint,
     });
   }
@@ -243,7 +278,7 @@ export function azurePillarChecks(diagram, ctx) {
       reference: DOCS.autoscale,
     });
     const sized = [...a.compute, ...a.dataStores];
-    const unsized = sized.filter((n) => !a.declares(n, ["sku", "tier", "size"]));
+    const unsized = sized.filter((n) => !a.records(n, ["sku", "tier", "size"]));
     add({
       id: "waf-cost-sizing",
       pillar: "cost",
@@ -289,7 +324,7 @@ export function azurePillarChecks(diagram, ctx) {
 
   // Performance efficiency
   if (a.compute.length > 0) {
-    const scale = [...a.withCap("autoscale"), ...a.withCap("serverless")];
+    const scale = [...a.withCap("autoscale"), ...a.withCap("serverless"), ...a.compute.filter((n) => a.declares(n, ["autoscale"]))];
     add({
       id: "waf-perf-scale",
       pillar: "performance",

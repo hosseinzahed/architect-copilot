@@ -321,7 +321,15 @@ function routeClientsThroughEdgeServices(nodes, connections, registry, issues, f
       next.push(connection);
       continue;
     }
-    const edge = edgeNodes.find((e) => find(String(e.id), String(target.id))) ?? edgeNodes[0];
+    // Use the entry point that already serves the target, else the only entry point that serves
+    // nothing yet. Never insert a gateway that fronts another app into this connection.
+    const unused = edgeNodes.filter((e) => !connections.some((c) => c.from === String(e.id)) && !next.some((c) => c.from === String(e.id)));
+    const edge = edgeNodes.find((e) => find(String(e.id), String(target.id)) || next.some((c) => c.from === String(e.id) && c.to === String(target.id))) ?? (unused.length === 1 ? unused[0] : undefined);
+    if (!edge) {
+      next.push(connection);
+      issues.push(`Direct client-to-app connection bypasses the entry points: ${source.label} -> ${target.label}. Review which entry point should front it.`);
+      continue;
+    }
     const edgeId = String(edge.id);
     const label = str(connection.label);
     next.push(label ? { from: connection.from, to: edgeId, label } : { from: connection.from, to: edgeId });

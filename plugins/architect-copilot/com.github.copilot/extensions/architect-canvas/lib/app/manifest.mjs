@@ -200,10 +200,11 @@ export const CANVAS_DECLARATION = {
     },
     {
       name: "highlight_nodes",
-      description: "Highlight nodes in the diagram (for example the evidence nodes of a finding) with an optional message banner.",
+      description:
+        "Highlight nodes in the diagram (for example the evidence nodes of a finding) with an optional message banner. Pass slug to show another design first (default: the design shown).",
       inputSchema: {
         type: "object",
-        properties: { nodeIds: { type: "array", items: { type: "string" } }, message: { type: "string" } },
+        properties: { slug: SLUG, nodeIds: { type: "array", items: { type: "string" } }, message: { type: "string" } },
         required: ["nodeIds"],
       },
     },
@@ -215,8 +216,12 @@ export const CANVAS_DECLARATION = {
     {
       name: "export",
       description:
-        "Export the current diagram through the draw.io editor and write it next to the design: png (architecture.png), svg (architecture.svg) or xmlsvg (architecture.drawio.svg, an editable SVG that renders on GitHub). Returns the file path.",
-      inputSchema: { type: "object", properties: { format: { type: "string", enum: ["png", "svg", "xmlsvg"] } }, required: ["format"] },
+        "Export a design's current diagram (latest version, no highlight) through the draw.io editor and write it next to the design: png (architecture.png), svg (architecture.svg) or xmlsvg (architecture.drawio.svg, an editable SVG that renders on GitHub). Pass slug to name the design explicitly (default: the design shown); the canvas switches to it first. Fails if the design changes during the export. Returns the file path.",
+      inputSchema: {
+        type: "object",
+        properties: { slug: SLUG, format: { type: "string", enum: ["png", "svg", "xmlsvg"] } },
+        required: ["format"],
+      },
     },
   ],
 };

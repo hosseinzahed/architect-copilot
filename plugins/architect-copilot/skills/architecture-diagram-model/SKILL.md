@@ -49,7 +49,9 @@ Ported and generalized from archiverge's `diagram-tool` guidance (MIT).
   `search_shapes` tool and set `iconUrl` to the returned `img/lib/...` path. Never use other URLs.
 - **`properties`** (strings only) record decisions the assessment can see: `name`, `sku`, `region`,
   `zones`, `redundancy`, `identity` (for example `system-assigned`), `publicNetworkAccess`
-  (`disabled`), `autoscale`, `backup`, `notes`. Only set what you decided; don't pad.
+  (`disabled`), `waf` (WAF policy mode on a gateway or Front Door, for example `Prevention`),
+  `autoscale`, `backup`, `notes`. Only set what you decided; don't pad. Values such as `disabled`,
+  `none` or `false` record that a control is absent.
 - One node per service instance. Don't merge "API + DB" into one node; don't split one app into
   route nodes.
 

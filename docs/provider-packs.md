@@ -28,20 +28,24 @@ A pack is a folder under
 | `frameworks` | yes | `{ id, name, url, description }` (Azure: `waf`, `caf`). The framework with id `waf` (or the first one) names the pillar scores. |
 | `research` | no | `{ mcpServer, tools, sources, topicHints }`, shown to the agent by `architect_list_providers`. |
 | `matchesService(name)` | no | True when a service name belongs to the platform (Azure: `/^(azure|microsoft)\b/i`). Used to infer `provider` and to warn about platform services without icons. |
-| `tierKeywords`, `capabilityKeywords`, `keywordIcons` | no | Keyword fallbacks for nodes without a known service. |
+| `iconCapabilities` | no | `{ [iconId]: capabilityIds }` for icons that imply capabilities on their own (generic: `identity` → `identity`, `queue` → `messaging`). Services already contribute their capabilities to their icon. |
+| `tierKeywords`, `capabilityKeywords`, `keywordIcons` | no | Keyword fallbacks for nodes without a known service (capability keywords also skip nodes whose explicit icon maps to capabilities). Use specific phrases (`api gateway`, `deployment pipeline`), not bare words that also name unrelated components. |
 | `validate(diagram, ctx)` | no | Platform findings (`Finding[]`), for example CAF design areas. Return `[]` when the design has no nodes of this provider. |
 | `pillarChecks(diagram, ctx)` | no | Framework pillar checks (`PillarCheck[]` with `pillar` = `reliability`, `security`, `cost`, `operations` or `performance`). A pillar's score is the share of its applicable checks that are satisfied, on a 0-5 scale. |
 
 `ctx` is `{ registry, policies, platforms }`. Rules should reason through `ctx.registry`
-(`capabilitiesOf`, `inferTier`, `isNetworkGroup`, `inferProvider`) and node `properties` (`zones`,
-`redundancy`, `sku`, `identity`, `publicNetworkAccess`, `name`, ...), and attach evidence node ids and a
-documentation `reference` URL to every finding and check.
+(`capabilitiesOf`, `platformsOf`, `inferTier`, `isNetworkGroup`, `inferProvider`) and node `properties`
+(`zones`, `redundancy`, `sku`, `identity`, `publicNetworkAccess`, `waf`, `name`, ...), and attach evidence
+node ids and a documentation `reference` URL to every finding and check. Evaluate controls per node
+(a store's own network access, a workload's own identity) rather than accepting any matching
+component elsewhere in the design, and treat negative values (`disabled`, `none`, `false`) as absent
+(`isAffirmative` in `lib/core/util.mjs`).
 
 ### Capabilities
 
 Checks are written against provider-neutral **capabilities** (`lib/core/capabilities.mjs`):
 `identity`, `workload-identity`, `secrets`, `observability`, `backup`, `disaster-recovery`,
-`ingress-protection`, `entry-point`, `load-balancing`, `caching`, `messaging`, `serverless`,
+`ingress-protection`, `web-application-firewall`, `entry-point`, `load-balancing`, `caching`, `messaging`, `serverless`,
 `autoscale`, `ci-cd`, `private-networking`, `governance`, `threat-protection`, `cost-management`,
 `data-store`. Map every service in a pack to the capabilities it provides; the generic security
 baseline, the generic pillar model and the client-routing fixer then work for the platform with no
@@ -49,8 +53,9 @@ extra code.
 
 ### When a pack applies
 
-`registry.activePacks(diagram, platforms)` returns the packs referenced by any node (`provider`, or a
-recognized `service`) or listed in the design's target platforms. Only active packs contribute
+`registry.activePacks(diagram, platforms)` returns the packs referenced by any node (`provider`, its
+icon's pack, or a recognized `service`, see `registry.platformsOf(node)`) or listed in the design's
+target platforms. An Azure service drawn with a generic icon still activates the Azure pack. Only active packs contribute
 `validate` findings and pillar checks. If no active pack contributes pillar checks, the assessment
 uses the generic pillar model.
 

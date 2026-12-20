@@ -13,7 +13,7 @@ Prompt: "Design a web app on Azure with sign-in, a relational database and monit
   "title": "Web application",
   "nodes": [
     { "id": "user", "label": "User", "provider": "generic", "iconId": "user", "tier": "client" },
-    { "id": "fd", "label": "Front Door + WAF", "provider": "azure", "service": "Azure Front Door", "iconId": "front-door", "tier": "edge", "properties": { "sku": "Premium" } },
+    { "id": "fd", "label": "Front Door + WAF", "provider": "azure", "service": "Azure Front Door", "iconId": "front-door", "tier": "edge", "properties": { "sku": "Premium", "waf": "Prevention" } },
     { "id": "app", "label": "Web App", "provider": "azure", "service": "Azure App Service", "iconId": "app-service", "tier": "compute", "properties": { "sku": "P1v3", "zones": "1,2,3", "identity": "system-assigned" } },
     { "id": "pe", "label": "Private Endpoint", "provider": "azure", "service": "Azure Private Endpoint", "iconId": "private-endpoint", "tier": "edge" },
     { "id": "sql", "label": "SQL Database", "provider": "azure", "service": "Azure SQL Database", "iconId": "sql-database", "tier": "data", "properties": { "sku": "GP_Gen5_2", "redundancy": "zone-redundant", "publicNetworkAccess": "disabled" } },

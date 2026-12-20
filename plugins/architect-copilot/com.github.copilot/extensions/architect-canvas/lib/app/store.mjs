@@ -133,6 +133,9 @@ function readText(file) {
   });
 }
 
+/** policies.json exists but cannot be used; callers must not treat it as "no policies". */
+export class PolicyFileError extends Error {}
+
 export class DesignStore extends EventEmitter {
   /**
    * @param {{ root: string, scratchDir?: string }} options
@@ -265,15 +268,38 @@ export class DesignStore extends EventEmitter {
     );
   }
 
+  /**
+   * Team governance policies. A missing file means no policies; an unreadable one (including an
+   * empty file, which is not valid JSON) throws
+   * PolicyFileError so assessments never silently skip the team's rules.
+   */
   async readPolicies() {
-    const text = await readText(path.join(this.designsDir, POLICIES_FILE));
-    if (!text) return [];
+    const result = await this.readPoliciesResult();
+    if (result.error) throw new PolicyFileError(result.error);
+    return result.policies;
+  }
+
+  /**
+   * Like readPolicies, but reports an unreadable file as `error` (a fixed message without
+   * exception details) instead of throwing.
+   * @returns {Promise<{ policies: any[], error: string | null }>}
+   */
+  async readPoliciesResult() {
+    const file = path.join(this.designsDir, POLICIES_FILE);
+    const text = await readText(file);
+    if (text === null) return { policies: [], error: null };
+    const name = this.relative(file);
+    let parsed;
+    let valid = true;
     try {
-      const parsed = JSON.parse(text);
-      return Array.isArray(parsed) ? parsed : Array.isArray(parsed?.policies) ? parsed.policies : [];
+      parsed = JSON.parse(text);
     } catch {
-      return [];
+      valid = false;
     }
+    if (!valid) return { policies: [], error: `${name} is not valid JSON. Fix or delete the file.` };
+    const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && Array.isArray(parsed.policies) ? parsed.policies : null;
+    if (!list) return { policies: [], error: `${name} must be a JSON array of policies or an object with a "policies" array. Fix or delete the file.` };
+    return { policies: list, error: null };
   }
 
   /** @param {any[]} policies */

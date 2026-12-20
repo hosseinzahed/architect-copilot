@@ -2,7 +2,7 @@
 // App-layer tests: manifest wiring, the design service lifecycle and the canvas loopback server.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -262,6 +262,24 @@ test("clarifying questions validate input and record answers", async () => {
     assert.equal(round.status, "answered");
     const state = await service.getState(slug);
     assert.deepEqual(state.clarifications[0].questions[1], { id: "compliance", question: "Compliance?", answer: ["GDPR"] });
+
+    // Round numbers stay unique when a pending round is replaced, so reopening an undelivered
+    // round never reopens an older one.
+    const ask = (/** @type {string} */ id) => service.askQuestions(slug, { questions: [{ id, question: `${id}?`, type: "text" }] });
+    await ask("two");
+    await ask("three");
+    await service.answerQuestions(slug, { three: "x" });
+    await ask("four");
+    await service.answerQuestions(slug, { four: "y" });
+    const rounds = (await service.store.readModel(slug)).clarifications.map((/** @type {any} */ c) => c.round);
+    assert.equal(new Set(rounds).size, rounds.length, `unique round numbers: ${rounds}`);
+    const last = rounds.at(-1);
+    assert.deepEqual(await service.reopenQuestions(slug, last), { reopened: true });
+    const after = (await service.store.readModel(slug)).clarifications;
+    assert.deepEqual(
+      after.map((/** @type {any} */ c) => c.status),
+      ["answered", "answered", "pending"],
+    );
   } finally {
     await cleanup();
   }
@@ -305,7 +323,16 @@ test("canvas server: security, state, answers to the agent and command round-tri
     assert.equal(opened.title, "Architect: Canvas test");
     const again = await host.open({ instanceId: "i1", service, session, input: { slug } });
     assert.equal(again.url, opened.url, "open is idempotent");
+    const listeners = service.store.listenerCount("change");
+    const [c1, c2] = await Promise.all([host.open({ instanceId: "c1", service, session, input: { slug } }), host.open({ instanceId: "c1", service, session })]);
+    assert.equal(c1.url, c2.url, "concurrent opens share one server");
+    assert.equal(service.store.listenerCount("change"), listeners + 1);
+    host.close("c1");
+    assert.equal(service.store.listenerCount("change"), listeners);
     await assert.rejects(() => host.open({ instanceId: "i2", service, session, input: { slug: "missing" } }), /does not exist/);
+    assert.equal(host.get("i2"), undefined, "a failed open starts no server");
+    await assert.rejects(() => host.open({ instanceId: "i3", service, session, input: { slug: "../x" } }), /Invalid design slug/);
+    assert.equal(host.get("i3"), undefined);
 
     const index = await request(opened.url);
     assert.equal(index.status, 200);
@@ -348,6 +375,11 @@ test("canvas server: security, state, answers to the agent and command round-tri
     const events = openEvents(`${opened.url}events`);
     try {
       assert.deepEqual(await events.next("view"), { slug, tab: "diagram" });
+      // A page tags its own view changes so it can ignore their echo; malformed ids are dropped.
+      await post("api/view", { tab: "policies", viewId: "page-1" });
+      assert.deepEqual(await events.next("view", (d) => d.tab === "policies"), { slug, tab: "policies", viewId: "page-1" });
+      await post("api/view", { tab: "diagram", viewId: "<script>" });
+      assert.deepEqual(await events.next("view", (d) => d.tab === "diagram"), { slug, tab: "diagram" });
       const pending = instance.invokeAction("get_selection", {});
       const command = await events.next("command");
       assert.equal(command.command, "selection");
@@ -356,7 +388,7 @@ test("canvas server: security, state, answers to the agent and command round-tri
 
       const exporting = instance.invokeAction("export", { format: "svg" });
       const exportCommand = await events.next("command");
-      assert.deepEqual(exportCommand.payload, { format: "svg" });
+      assert.deepEqual(exportCommand.payload, { format: "svg", slug, version: 1 }, "the page exports exactly this design version");
       await post("api/respond", { id: exportCommand.id, data: { data: "data:image/svg+xml;base64," + Buffer.from("<svg/>").toString("base64") } });
       assert.deepEqual(await exporting, { format: "svg", file: `docs/architecture/${slug}/architecture.svg`, bytes: 6 });
 
@@ -368,6 +400,186 @@ test("canvas server: security, state, answers to the agent and command round-tri
       const changed = events.next("changed", (d) => d.kinds.includes("policies"));
       await post("api/policies", { policies: [{ category: "network", rule: "No public IPs", check: { forbid: ["public-ip"] } }] });
       assert.deepEqual((await changed).kinds, ["policies"]);
+    } finally {
+      events.close();
+    }
+  } finally {
+    host.closeAll();
+    await cleanup();
+  }
+});
+
+test("service: snapshots keep cell ids, formatting-only edits persist, approval and exports are version-bound", async () => {
+  const { service, cleanup } = await tempRepo();
+  try {
+    const { slug } = await service.createDesign({ title: "Versions" });
+    await service.renderDiagram(slug, DIAGRAM);
+    const model = await service.store.readModel(slug);
+    // The user adds a shape; its cell id maps to a new node id.
+    const cells = cellsFromModel(service, model);
+    cells.push({ id: "user-cell-1", vertex: true, parent: "1", label: "Cache", style: "rounded=1;", x: 900, y: 300, width: 120, height: 60 });
+    const userXml = "<mxfile><diagram>with cache</diagram></mxfile>";
+    const edit = await service.applyUserEdit(slug, { baseVersion: 1, cells, xml: userXml });
+    assert.equal(edit.version, 2);
+    await service.patchDiagram(slug, 2, [{ op: "update_node", id: "kv", node: { label: "Vault" } }]);
+    assert.deepEqual((await service.store.readModel(slug)).sync.cellIds, {}, "an agent version clears the mapping");
+    await service.restoreVersion(slug, 2);
+    const restored = await service.store.readModel(slug);
+    assert.deepEqual(restored.sync.cellIds["user-cell-1"], { kind: "node", id: "cache" });
+    assert.equal(await service.store.readArtifact(slug, "architecture.drawio"), userXml);
+    // The next autosave of the restored XML (the same cells) keeps the node instead of re-adding it.
+    const again = await service.applyUserEdit(slug, { baseVersion: restored.version, cells });
+    assert.equal(again.changed, false);
+
+    // Formatting-only edits (no model change) persist the editor XML without a new version.
+    const current = await service.store.readModel(slug);
+    const sameCells = cells;
+    const styled = "<mxfile><diagram>red edge</diagram></mxfile>";
+    const formatted = await service.applyUserEdit(slug, { baseVersion: current.version, cells: sameCells, xml: styled });
+    assert.deepEqual(formatted, { changed: false, formatted: true, version: current.version });
+    assert.equal(await service.store.readArtifact(slug, "architecture.drawio"), styled);
+    assert.equal((await service.store.readModel(slug)).version, current.version);
+    assert.deepEqual(await service.applyUserEdit(slug, { baseVersion: current.version, cells: sameCells, xml: styled }), { changed: false, version: current.version }, "the same XML is not rewritten");
+
+    await assert.rejects(() => service.approve(slug, { version: 1 }), /now at v\d+, not the v1 you reviewed/);
+    assert.equal((await service.approve(slug, { version: current.version })).status, "approved");
+    const svg = "data:image/svg+xml," + encodeURIComponent("<svg/>");
+    await assert.rejects(() => service.writeExport(slug, "svg", svg, { version: 1 }), /changed to v\d+ while v1 was being exported/);
+    assert.equal((await service.writeExport(slug, "svg", svg, { version: current.version })).bytes, 6);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("invalid policies.json is reported, never treated as an empty policy list", async () => {
+  const { root, service, cleanup } = await tempRepo();
+  const host = new CanvasHost({ webDir: path.join(EXT_DIR, "web"), log: () => undefined });
+  try {
+    const { slug } = await service.createDesign({ title: "Policies" });
+    await service.renderDiagram(slug, DIAGRAM);
+    const file = path.join(root, "docs/architecture/policies.json");
+    await writeFile(file, "{ not json");
+    await assert.rejects(() => service.store.readPolicies(), /policies\.json is not valid JSON/);
+    await assert.rejects(() => service.assess(slug), /Governance policies could not be read/);
+    await assert.rejects(() => service.savePolicies([{ rule: "x" }]), /could not be read/);
+    assert.equal(await readFile(file, "utf8"), "{ not json", "the file is not overwritten");
+    const state = await service.getState(slug);
+    assert.match(state.policiesError, /not valid JSON/);
+    const patched = await service.patchDiagram(slug, 1, [{ op: "update_node", id: "kv", node: { label: "Vault" } }]);
+    assert.match(patched.validation.issues[0], /^FAIL \[Policies\]/);
+    await writeFile(file, JSON.stringify({ rules: [] }));
+    await assert.rejects(() => service.store.readPolicies(), /must be a JSON array/);
+    const session = { send: async () => undefined };
+    const opened = await host.open({ instanceId: "p1", service, session, input: { slug } });
+    const canvasState = JSON.parse((await request(`${opened.url}api/state`)).body);
+    assert.deepEqual(canvasState.policies, []);
+    assert.match(canvasState.policiesError, /must be a JSON array/);
+    await writeFile(file, "  \n");
+    await assert.rejects(() => service.store.readPolicies(), /not valid JSON/, "an existing blank file is invalid, not empty");
+    await rm(file);
+    assert.deepEqual(await service.store.readPolicies(), [], "a missing file means no policies");
+  } finally {
+    host.closeAll();
+    await cleanup();
+  }
+});
+
+test("canvas server: consistent snapshots, highlights across designs, undelivered answers and bound exports", async () => {
+  const { service, cleanup } = await tempRepo();
+  const host = new CanvasHost({ webDir: path.join(EXT_DIR, "web"), log: () => undefined });
+  /** @type {string[]} */
+  const sent = [];
+  let failSend = false;
+  const session = {
+    send: async (/** @type {{ prompt: string }} */ o) => {
+      if (failSend) throw new Error("session closed");
+      sent.push(o.prompt);
+    },
+  };
+  try {
+    const a = (await service.createDesign({ title: "Design A" })).slug;
+    const b = (await service.createDesign({ title: "Design B" })).slug;
+    await service.renderDiagram(a, DIAGRAM);
+    await service.renderDiagram(b, { ...DIAGRAM, title: "B" });
+    await service.patchDiagram(b, 1, [{ op: "update_node", id: "kv", node: { label: "B vault" } }]);
+    const opened = await host.open({ instanceId: "s1", service, session, input: { slug: a } });
+    const instance = host.get("s1");
+    const token = new URL(opened.url).pathname.split("/")[1];
+    const post = (/** @type {string} */ route, /** @type {unknown} */ body) =>
+      request(`${opened.url}${route}`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", "x-architect-token": token } });
+
+    // The user switches to B while A's model is being read: the response still describes A only.
+    const store = service.store;
+    const readModel = store.readModel.bind(store);
+    let switchOnce = true;
+    store.readModel = async (/** @type {string} */ s) => {
+      const model = await readModel(s);
+      if (switchOnce) {
+        switchOnce = false;
+        instance.setView({ slug: b });
+      }
+      return model;
+    };
+    const state = await instance.state();
+    assert.equal(state.slug, a);
+    assert.equal(state.design.slug, a);
+    instance.setView({ slug: a });
+    switchOnce = true;
+    const diagram = await instance.diagram(null);
+    assert.equal(diagram.slug, a);
+    assert.equal(diagram.version, 1);
+    assert.equal(diagram.xml, await store.readArtifact(a, "architecture.drawio"));
+    store.readModel = readModel;
+
+    // A diagram read never pairs one version's number with another version's XML.
+    instance.setView({ slug: a });
+    const patching = service.patchDiagram(a, 1, [{ op: "update_node", id: "kv", node: { label: "Concurrent vault" } }]);
+    const during = await instance.diagram(null);
+    await patching;
+    assert.equal(during.version, 2);
+    assert.match(during.xml, /Concurrent vault/);
+
+    // Highlighting another design switches to it and keeps the highlight.
+    instance.setView({ slug: a });
+    await instance.invokeAction("highlight_nodes", { slug: b, nodeIds: ["db"] });
+    assert.equal(instance.slug, b);
+    assert.deepEqual(instance.highlight?.nodeIds, ["db"]);
+
+    // Undelivered answers return the round to pending so Send can be retried.
+    await instance.invokeAction("ask_questions", { slug: b, questions: [{ id: "rto", question: "RTO?", type: "text", required: true }] });
+    failSend = true;
+    const failed = await post("api/answers", { slug: b, answers: { rto: "4h" } });
+    assert.equal(failed.status, 400);
+    assert.match(JSON.parse(failed.body).error, /could not be sent/);
+    assert.equal((await store.readModel(b)).clarifications.at(-1).status, "pending");
+    failSend = false;
+    assert.equal((await post("api/answers", { slug: b, answers: { rto: "4h" } })).status, 200);
+    assert.equal(sent.length, 1);
+
+    // Approval names the version the user reviewed.
+    const stale = await post("api/action", { slug: b, action: "approve", version: 1 });
+    assert.equal(stale.status, 400);
+    assert.match(JSON.parse(stale.body).error, /not the v1 you reviewed/);
+    assert.equal((await post("api/action", { slug: b, action: "approve", version: 2 })).status, 200);
+
+    // Exports from the page must name the version they show.
+    const svg = "data:image/svg+xml," + encodeURIComponent("<svg/>");
+    assert.equal((await post("api/action", { slug: b, action: "export", format: "svg", data: svg })).status, 400);
+    assert.equal((await post("api/action", { slug: b, action: "export", format: "svg", data: svg, version: 1 })).status, 400);
+    assert.equal((await post("api/action", { slug: b, action: "export", format: "svg", data: svg, version: 2 })).status, 200);
+
+    // An agent export clears the highlight and is rejected if the design changes meanwhile.
+    const events = openEvents(`${opened.url}events`);
+    try {
+      await events.next("view");
+      const exporting = instance.invokeAction("export", { slug: b, format: "svg" });
+      exporting.catch(() => undefined);
+      const command = await events.next("command");
+      assert.deepEqual(command.payload, { format: "svg", slug: b, version: 2 });
+      assert.equal(instance.highlight, null);
+      await service.patchDiagram(b, 2, [{ op: "update_node", id: "kv", node: { label: "Changed" } }]);
+      await post("api/respond", { id: command.id, data: { data: svg } });
+      await assert.rejects(() => exporting, /changed to v3 while v2 was being exported/);
     } finally {
       events.close();
     }

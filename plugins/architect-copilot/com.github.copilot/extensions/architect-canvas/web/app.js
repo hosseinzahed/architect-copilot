@@ -10,6 +10,19 @@
   const DRAWIO_ORIGIN = "https://embed.diagrams.net";
   const TABS = ["diagram", "questions", "assessment", "design", "sequence", "policies"];
   const SAVE_DEBOUNCE_MS = 800;
+  /** After draw.io acknowledges a load, autosaves are likely re-serializations of that load. */
+  const LOAD_SETTLE_MS = 1200;
+  /** Relative links in design documents that open a canvas tab instead of a file. */
+  const ARTIFACT_TABS = /** @type {Record<string, string>} */ ({
+    "architecture.drawio": "diagram",
+    "architecture.drawio.svg": "diagram",
+    "architecture.svg": "diagram",
+    "architecture.png": "diagram",
+    "assessment.md": "assessment",
+    "sequence.md": "sequence",
+    "design.md": "design",
+    "../policies.json": "policies",
+  });
 
   /** @param {string} id @returns {any} */
   const $ = (id) => document.getElementById(id);
@@ -21,8 +34,21 @@
     started: false,
     ready: false,
     dark: false,
-    /** @type {string | null} */
+    /** @type {string | null} Key of the diagram draw.io acknowledged loading (slug:version:highlight). */
     loadedKey: null,
+    /** @type {string | null} Key of the latest diagram this page asked for. */
+    requestedKey: null,
+    /** Token of the latest load request; responses for older tokens are discarded. */
+    loadSeq: 0,
+    /** @type {Array<{ seq: number, key: string, slug: string, version: number, readOnly: boolean, highlighted: boolean, xml: string }>} Loads sent to draw.io, acknowledged in order. */
+    sentLoads: [],
+    /** @type {string | null} XML of the diagram draw.io acknowledged loading. */
+    loadedXml: null,
+    loadedHighlighted: false,
+    /** @type {string | null} Why the last save failed. Kept until a save succeeds or the editor reloads. */
+    saveFailure: null,
+    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null } | null} A save that failed for a retryable reason; retried with the next flush. */
+    failedSave: null,
     /** @type {number | null} */
     loadedVersion: null,
     /** @type {number | null} */
@@ -31,7 +57,7 @@
     suppressUntil: 0,
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     saveTimer: undefined,
-    /** @type {{ xml: string, slug: string, version: number } | null} */
+    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null } | null} */
     pendingSave: null,
     /** Saves run one after another so each can rebase onto the version the previous one produced. */
     saveChain: Promise.resolve(),
@@ -41,7 +67,7 @@
     loadedSlug: null,
     /** @type {Array<{ id: number, resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
     pendingExports: [],
-    /** @type {Array<() => void>} */
+    /** @type {Array<{ check: () => boolean, done: () => void }>} */
     readyWaiters: [],
     seq: 0,
   };
@@ -77,10 +103,32 @@
   }
 
   /**
+   * Model-dependent toolbar action. Pending editor changes are saved first so the action sees them;
+   * it stops if that save failed or conflicted.
    * @param {string} action
    * @param {Record<string, unknown>} [extra]
    */
-  const action = (action, extra = {}) => post("api/action", { slug: ui.slug, action, ...extra });
+  const action = async (action, extra = {}) => {
+    const slug = ui.slug;
+    await settleEdits();
+    return post("api/action", { slug, action, ...extra });
+  };
+
+  /** Ids of this page's own api/view posts, so their SSE echoes are not applied a second time. */
+  const ownViews = new Set();
+  let viewSeq = 0;
+  /** @type {string | null} The page's most recent view post; only its echo can change the tab. */
+  let latestOwnView = null;
+  /** @param {{ slug?: string | null, tab?: string }} view */
+  function postView(view) {
+    const viewId = `${Date.now().toString(36)}-${++viewSeq}`;
+    ownViews.add(viewId);
+    latestOwnView = viewId;
+    return post("api/view", { ...view, viewId }).catch((error) => {
+      ownViews.delete(viewId);
+      throw error;
+    });
+  }
 
   // ---------------------------------------------------------------- helpers
 
@@ -153,6 +201,54 @@
     });
   }
 
+  /** @type {WeakMap<Element, string>} */
+  const renderedSignatures = new WeakMap();
+
+  /**
+   * Replace an element's children only when `signature` differs from the last render, so state
+   * pushes don't rebuild unchanged UI (and close dropdowns or re-render Mermaid).
+   * @param {Element} el
+   * @param {string} signature
+   * @param {() => Array<Node | string>} build
+   */
+  function renderIfChanged(el, signature, build) {
+    if (renderedSignatures.get(el) === signature) return false;
+    renderedSignatures.set(el, signature);
+    el.replaceChildren(...build());
+    return true;
+  }
+
+  /**
+   * Rebuild a container without losing the user's place: an element inside it that has focus is
+   * found again by its data-focus-key and gets focus and caret back.
+   * @param {Element} container
+   * @param {() => void} rebuild
+   */
+  function withFocusPreserved(container, rebuild) {
+    const active = document.activeElement;
+    const key = active instanceof HTMLElement && container.contains(active) ? active.dataset.focusKey : undefined;
+    /** @type {[number, number, "forward" | "backward" | "none"] | null} */
+    let selection = null;
+    try {
+      const field = /** @type {HTMLInputElement} */ (active);
+      if (key && field.selectionStart != null && field.selectionEnd != null) selection = [field.selectionStart, field.selectionEnd, field.selectionDirection ?? "none"];
+    } catch {
+      // Inputs such as checkboxes have no selection.
+    }
+    rebuild();
+    if (!key) return;
+    const next = /** @type {HTMLInputElement | null} */ (container.querySelector(`[data-focus-key="${CSS.escape(key)}"]`));
+    if (!next) return;
+    next.focus();
+    if (selection) {
+      try {
+        next.setSelectionRange(...selection);
+      } catch {
+        // Not a text field.
+      }
+    }
+  }
+
   /** @param {number | null | undefined} score */
   const stars = (score) => (score == null ? "n/a" : `${"★".repeat(score)}${"☆".repeat(5 - score)}`);
 
@@ -199,8 +295,19 @@
   function startEditor() {
     editor.started = true;
     editor.ready = false;
-    editor.loadedKey = null;
+    forgetLoads();
     frame.src = drawioUrl();
+  }
+
+  /** Nothing reliable is in the editor: ignore autosaves until the next acknowledged load. */
+  function forgetLoads() {
+    editor.loadedXml = null;
+    editor.loadedKey = null;
+    editor.requestedKey = null;
+    editor.loadedSlug = null;
+    editor.loadedVersion = null;
+    editor.loadedHighlighted = false;
+    editor.sentLoads = [];
   }
 
   /** @param {Record<string, unknown>} message */
@@ -223,13 +330,27 @@
         break;
       case "init":
         editor.ready = true;
-        editor.loadedKey = null;
+        forgetLoads();
         void loadDiagram(true);
         break;
-      case "load":
-        editor.suppressUntil = Date.now() + 1200;
-        for (const resolve of editor.readyWaiters.splice(0)) resolve();
+      case "load": {
+        // draw.io acknowledges load actions in order. Only the latest request counts as loaded.
+        const ack = editor.sentLoads.shift();
+        if (ack && ack.seq === editor.loadSeq) {
+          editor.loadedKey = ack.key;
+          editor.loadedSlug = ack.slug;
+          editor.loadedVersion = ack.version;
+          editor.loadedHighlighted = ack.highlighted;
+          editor.loadedXml = ack.xml;
+          editor.readOnly = ack.readOnly;
+          editor.suppressUntil = Date.now() + LOAD_SETTLE_MS;
+          // The editor now shows the server's diagram: an earlier failed save has nothing left to retry.
+          editor.failedSave = null;
+          editor.saveFailure = null;
+          notifyEditorWaiters();
+        }
         break;
+      }
       case "autosave":
         onAutosave(String(msg.xml ?? ""));
         break;
@@ -258,49 +379,86 @@
     const hasDiagram = Boolean(design?.hasDiagram);
     $("diagram-empty").hidden = hasDiagram;
     if (!design || !hasDiagram || !editor.ready) return;
-    const version = editor.viewingVersion ?? design.version;
+    const viewing = editor.viewingVersion;
+    const version = viewing ?? design.version;
     const key = `${design.slug}:${version}:${highlightKey()}`;
-    if (!force && key === editor.loadedKey) return;
+    if (!force && key === editor.requestedKey) return;
     // An edit captured against the diagram being replaced is saved against that diagram's own
     // slug and version (the server rejects it as a conflict if the version moved on).
     flushPendingSave();
-    // Until the new diagram is in the editor, autosaves still describe the old one: ignore them.
-    editor.loadedVersion = null;
+    // Until draw.io acknowledges the new diagram, autosaves still describe the old one: ignore them.
+    const seq = ++editor.loadSeq;
+    editor.requestedKey = key;
+    editor.loadedKey = null;
     editor.loadedSlug = null;
-    editor.loadedKey = key;
-    const res = await get(`api/diagram${editor.viewingVersion != null ? `?version=${editor.viewingVersion}` : ""}`).catch((error) => {
-      toast(error.message, { error: true });
+    editor.loadedVersion = null;
+    const res = await get(`api/diagram${viewing != null ? `?version=${viewing}` : ""}`).catch((error) => {
+      if (seq === editor.loadSeq) toast(error.message, { error: true });
       return null;
     });
-    if (!res?.xml) return;
-    editor.loadedVersion = res.version;
-    editor.loadedSlug = design.slug;
-    editor.readOnly = !res.current || Boolean(res.highlighted);
-    editor.suppressUntil = Date.now() + 1500;
-    toDrawio({ action: "load", xml: res.xml, autosave: editor.readOnly ? 0 : 1, fit: 1 });
+    // A newer design, version or highlight was requested meanwhile: this response is stale.
+    if (seq !== editor.loadSeq) return;
+    if (!res?.xml || res.slug !== design.slug || ui.slug !== design.slug) {
+      // Let the next refresh retry instead of treating this request as loaded.
+      editor.requestedKey = null;
+      return;
+    }
+    const readOnly = !res.current || Boolean(res.highlighted);
+    editor.readOnly = readOnly;
+    editor.sentLoads.push({ seq, key, slug: design.slug, version: res.version, readOnly, highlighted: Boolean(res.highlighted), xml: res.xml });
+    toDrawio({ action: "load", xml: res.xml, autosave: readOnly ? 0 : 1, fit: 1 });
   }
 
-  function waitForEditor(timeoutMs = 25000) {
+  /** @param {(() => boolean) | undefined} match */
+  function editorShows(match) {
+    return editor.ready && editor.loadedKey !== null && editor.loadedKey === editor.requestedKey && (!match || match());
+  }
+
+  function notifyEditorWaiters() {
+    editor.readyWaiters = editor.readyWaiters.filter((waiter) => {
+      if (!waiter.check()) return true;
+      waiter.done();
+      return false;
+    });
+  }
+
+  /**
+   * Resolve once draw.io has acknowledged loading the latest requested diagram (and `match`, if
+   * given, accepts it), so exports and selections never read a diagram that is being replaced.
+   * @param {() => boolean} [match]
+   * @param {number} [timeoutMs]
+   */
+  function waitForEditor(match, timeoutMs = 25000) {
     if (ui.tab !== "diagram") selectTab("diagram");
     if (!editor.started) startEditor();
-    if (editor.ready && editor.loadedKey) return Promise.resolve();
+    if (editorShows(match)) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("The diagram editor did not finish loading")), timeoutMs);
-      editor.readyWaiters.push(() => {
-        clearTimeout(timer);
-        resolve(undefined);
-      });
+      const waiter = {
+        check: () => editorShows(match),
+        done: () => {
+          clearTimeout(timer);
+          resolve(undefined);
+        },
+      };
+      const timer = setTimeout(() => {
+        editor.readyWaiters = editor.readyWaiters.filter((w) => w !== waiter);
+        reject(new Error("The diagram editor did not finish loading"));
+      }, timeoutMs);
+      editor.readyWaiters.push(waiter);
     });
   }
 
   /**
    * @param {Record<string, unknown>} params
-   * @returns {Promise<any>}
+   * @param {() => boolean} [match]
+   * @returns {Promise<{ msg: any, slug: string, version: number }>}
    */
-  async function drawioExport(params) {
-    await waitForEditor();
+  async function drawioExport(params, match) {
+    await waitForEditor(match);
+    const key = editor.loadedKey;
+    const shown = { slug: /** @type {string} */ (editor.loadedSlug), version: /** @type {number} */ (editor.loadedVersion) };
     const id = ++editor.seq;
-    return new Promise((resolve, reject) => {
+    const msg = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         editor.pendingExports = editor.pendingExports.filter((p) => p.id !== id);
         reject(new Error("draw.io did not return the export"));
@@ -308,18 +466,24 @@
       editor.pendingExports.push({ id, resolve, reject, timer });
       toDrawio({ action: "export", requestId: id, spin: "Exporting", ...params });
     });
+    if (editor.loadedKey !== key) throw new Error("The diagram changed while exporting. Try again.");
+    return { msg, ...shown };
   }
 
-  /** @param {string} format */
-  async function exportData(format) {
+  /**
+   * Export the diagram draw.io shows, with the design and version it belongs to.
+   * @param {string} format
+   * @param {() => boolean} [match]
+   */
+  async function exportData(format, match) {
     const params = format === "png" ? { format: "png", border: 10, scale: 2 } : { format, border: 10 };
-    const msg = await drawioExport(params);
+    const { msg, slug, version } = await drawioExport(params, match);
     if (!msg?.data) throw new Error(msg?.message?.error || "Export returned no data");
-    return String(msg.data);
+    return { data: String(msg.data), slug, version };
   }
 
   async function selectionData() {
-    const msg = await drawioExport({ format: "json", selection: true });
+    const { msg } = await drawioExport({ format: "json", selection: true });
     /** @type {any} */
     let data = msg?.data;
     if (typeof data === "string") {
@@ -382,6 +546,7 @@
       const attrs = {};
       if (isWrapper) for (const attr of Array.from(el.attributes)) attrs[attr.name] = attr.value;
       const num = (/** @type {string} */ name) => (geo?.getAttribute(name) != null ? Number(geo.getAttribute(name)) : undefined);
+      const points = Array.from(geo?.querySelectorAll(':scope > Array[as="points"] > mxPoint') ?? []).map((pt) => [Number(pt.getAttribute("x") ?? 0), Number(pt.getAttribute("y") ?? 0)]);
       cells.push({
         id: isWrapper ? el.getAttribute("id") : cell.getAttribute("id"),
         vertex: cell.getAttribute("vertex") === "1",
@@ -395,28 +560,59 @@
         y: num("y") ?? 0,
         width: num("width") ?? 0,
         height: num("height") ?? 0,
+        ...(points.length ? { points } : {}),
         attrs: isWrapper ? attrs : undefined,
       });
     }
     return cells;
   }
 
+  /**
+   * Everything a user can change in the editor (cells, labels, attributes, styles, geometry and
+   * waypoints), independent of how draw.io serializes it.
+   * @param {string} xml
+   */
+  async function diagramSignature(xml) {
+    const cells = await parseCells(xml);
+    return JSON.stringify(cells.map((c) => ({ ...c, attrs: c.attrs ? Object.entries(c.attrs).sort(([a], [b]) => a.localeCompare(b)) : undefined })));
+  }
+
   /** @param {string} xml */
   function onAutosave(xml) {
-    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !editor.loadedSlug || editor.loadedVersion == null) return;
+    if (!xml || editor.readOnly || !editor.loadedSlug || editor.loadedVersion == null) return;
     clearTimeout(editor.saveTimer);
-    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion };
-    editor.saveTimer = setTimeout(flushPendingSave, SAVE_DEBOUNCE_MS);
+    // Right after a load, draw.io may re-serialize the diagram. Such autosaves are kept (a real
+    // edit, even a formatting-only one, can arrive then too) and compared with the loaded diagram
+    // when they are saved: only an identical diagram is skipped.
+    const settle = Math.max(0, editor.suppressUntil - Date.now());
+    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion, afterLoad: settle > 0, loadedXml: editor.loadedXml };
+    editor.saveTimer = setTimeout(flushPendingSave, settle + SAVE_DEBOUNCE_MS);
+  }
+
+  /**
+   * Save pending editor changes now (retrying a failed save) and wait for every queued save. Throws
+   * while a save is failing, so model-dependent actions never run on top of unsaved edits.
+   */
+  async function settleEdits() {
+    while (true) {
+      flushPendingSave();
+      const chain = editor.saveChain;
+      await chain;
+      if (!editor.pendingSave && editor.saveChain === chain) break;
+    }
+    if (editor.saveFailure) throw new Error(editor.saveFailure);
   }
 
   function flushPendingSave() {
     clearTimeout(editor.saveTimer);
-    const pending = editor.pendingSave;
+    // A newer autosave carries the whole editor state, so it supersedes a failed one.
+    const pending = editor.pendingSave ?? editor.failedSave;
     editor.pendingSave = null;
+    editor.failedSave = null;
     if (pending) editor.saveChain = editor.saveChain.then(() => saveEdit(pending));
   }
 
-  /** @param {{ xml: string, slug: string, version: number }} edit */
+  /** @param {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null }} edit */
   async function saveEdit(edit) {
     // Each autosave carries the whole editor state, so an edit made on top of this page's own
     // earlier save can be rebased onto the version that save produced.
@@ -426,9 +622,14 @@
     }
     const shown = () => editor.loadedSlug === edit.slug && editor.loadedVersion === base;
     try {
+      if (edit.afterLoad && edit.loadedXml && (await diagramSignature(edit.xml)) === (await diagramSignature(edit.loadedXml))) {
+        return; // draw.io re-serialized the diagram it just loaded; nothing changed
+      }
       const cells = await parseCells(edit.xml);
       const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml });
       if (res.conflict) {
+        editor.failedSave = null;
+        editor.saveFailure = "Your last edit was not saved because the diagram changed meanwhile. Review the latest version, then try again.";
         toast("Your last edit was not saved because the diagram changed meanwhile (the agent updated it). The latest version is shown; please redo the edit.", { error: true });
         if (shown()) {
           await refresh();
@@ -439,12 +640,19 @@
       if (res.changed && res.structural) {
         editor.ownVersions.set(`${edit.slug}:${base}`, res.version);
         if (shown()) {
+          const key = `${edit.slug}:${res.version}:${highlightKey()}`;
+          if (editor.requestedKey === editor.loadedKey) editor.requestedKey = key;
           editor.loadedVersion = res.version;
-          editor.loadedKey = `${edit.slug}:${res.version}:${highlightKey()}`;
+          editor.loadedKey = key;
         }
         toast(`Saved: ${(res.summary ?? []).slice(0, 3).join("; ")}`);
       }
+      editor.saveFailure = null;
     } catch (error) {
+      // Keep the edit so the next flush (or a toolbar action) retries it, unless a newer autosave
+      // already carries the editor state.
+      if (!editor.pendingSave) editor.failedSave = edit;
+      editor.saveFailure = `Your last edit could not be saved: ${error instanceof Error ? error.message : String(error)}`;
       toast(`Could not save the edit: ${error instanceof Error ? error.message : String(error)}`, { error: true });
     }
   }
@@ -456,12 +664,33 @@
     try {
       let data;
       if (cmd.command === "selection") data = await selectionData();
-      else if (cmd.command === "export") data = { data: await exportData(String(cmd.payload?.format ?? "png")) };
+      else if (cmd.command === "export") data = { data: await agentExport(cmd.payload ?? {}) };
       else throw new Error(`Unknown command ${cmd.command}`);
       await post("api/respond", { id: cmd.id, ok: true, data });
     } catch (error) {
       await post("api/respond", { id: cmd.id, ok: false, error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Export for the agent: the extension already switched to the design and cleared any highlight;
+   * show that design's current version, wait until draw.io has loaded exactly it, then export.
+   * @param {{ format?: string, slug?: string, version?: number }} payload
+   */
+  async function agentExport(payload) {
+    const format = String(payload.format ?? "png");
+    if (!payload.slug) return (await exportData(format)).data;
+    const { slug, version } = payload;
+    editor.viewingVersion = null;
+    await settleEdits();
+    await refresh();
+    if (ui.slug !== slug) throw new Error(`The canvas is not showing ${slug}`);
+    if (ui.state?.design?.version !== version) throw new Error("The design changed before the export started. Export again.");
+    render();
+    if (ui.tab !== "diagram") selectTab("diagram");
+    else void loadDiagram(false);
+    const result = await exportData(format, () => editor.loadedSlug === slug && editor.loadedVersion === version && !editor.loadedHighlighted && !editor.readOnly);
+    return result.data;
   }
 
   // ---------------------------------------------------------------- state + rendering
@@ -483,7 +712,9 @@
           ui.slug = ui.state.slug;
           if (!ui.policiesDirty) ui.policies = structuredClone(ui.state.policies ?? []);
           render();
-          if (ui.tab === "diagram") await loadDiagram(false);
+          // Not awaited: a slow diagram fetch must not hold up state updates; superseded
+          // responses are discarded by loadDiagram's request token.
+          if (ui.tab === "diagram") void loadDiagram(false);
         } catch (error) {
           toast(error instanceof Error ? error.message : String(error), { error: true });
         }
@@ -499,13 +730,22 @@
   /** @param {string} tab */
   function selectTab(tab) {
     if (!TABS.includes(tab)) return;
+    showTab(tab);
+    void postView({ tab }).catch(() => undefined);
+  }
+
+  /**
+   * Show a tab locally, without telling the extension.
+   * @param {string} tab
+   */
+  function showTab(tab) {
+    if (!TABS.includes(tab)) return;
     ui.tab = tab;
     renderTabs();
     if (tab === "diagram") {
       if (!editor.started) startEditor();
       else void loadDiagram(false);
     }
-    void post("api/view", { tab }).catch(() => undefined);
   }
 
   function renderTabs() {
@@ -514,6 +754,8 @@
     for (const btn of document.querySelectorAll(".tabs button")) {
       const tab = /** @type {HTMLElement} */ (btn).dataset.tab;
       btn.setAttribute("aria-selected", String(tab === ui.tab));
+      // Roving tabindex: only the selected tab is in the Tab order; arrow keys move between tabs.
+      btn.setAttribute("tabindex", tab === ui.tab ? "0" : "-1");
       /** @type {HTMLButtonElement} */ (btn).disabled = !design;
     }
     for (const tab of TABS) $(`tab-${tab}`).hidden = !design || tab !== ui.tab;
@@ -534,6 +776,8 @@
       renderHome(state);
       return;
     }
+    // Approval applies to the current version only, never to an older one shown read-only.
+    /** @type {HTMLButtonElement} */ ($("btn-approve")).disabled = !design.hasDiagram || editor.viewingVersion != null;
     renderVersions(design);
     renderQuestions(design);
     renderAssessment(design);
@@ -545,10 +789,12 @@
   /** @param {any} state */
   function renderHeader(state) {
     const select = /** @type {HTMLSelectElement} */ ($("design-select"));
-    select.replaceChildren(
-      h("option", { value: "", text: state?.designs?.length ? "Select a design…" : "No designs yet" }),
-      ...(state?.designs ?? []).map((/** @type {any} */ d) => h("option", { value: d.slug, text: `${d.title} (${d.slug})`, selected: d.slug === state.slug })),
-    );
+    const designs = (state?.designs ?? []).map((/** @type {any} */ d) => [d.slug, d.title]);
+    renderIfChanged(select, JSON.stringify([designs, state?.slug ?? null]), () => [
+      h("option", { value: "", text: designs.length ? "Select a design…" : "No designs yet" }),
+      ...designs.map(([slug, title]) => h("option", { value: slug, text: `${title} (${slug})`, selected: slug === state.slug })),
+    ]);
+    select.value = state?.slug ?? "";
     const design = state?.design;
     const badge = $("status-badge");
     badge.hidden = !design;
@@ -567,7 +813,7 @@
     const designs = state?.designs ?? [];
     list.replaceChildren(
       ...designs.map((/** @type {any} */ d) =>
-        h("button", { type: "button", class: "card", onclick: () => run(() => post("api/view", { slug: d.slug, tab: "diagram" })) }, [
+        h("button", { type: "button", class: "card", onclick: () => run(() => postView({ slug: d.slug, tab: "diagram" })) }, [
           h("strong", { text: d.title }),
           h("span", { class: "muted", text: `${d.status} · v${d.version} · ${d.source}` }),
           h("code", { text: d.slug }),
@@ -613,7 +859,8 @@
           selected: editor.viewingVersion === v.version,
         }),
       );
-    select.replaceChildren(current, ...older);
+    const signature = JSON.stringify([design.slug, design.version, (design.versions ?? []).map((/** @type {any} */ v) => v.version), editor.viewingVersion]);
+    renderIfChanged(select, signature, () => [current, ...older]);
     select.disabled = older.length === 0;
     const notice = $("version-notice");
     if (editor.viewingVersion != null) {
@@ -645,19 +892,46 @@
     void loadDiagram(true);
   }
 
+  /** @type {{ key: string | null }} */
+  const questionsView = { key: null };
+  /** @type {Map<string, Record<string, string | string[]>>} Unsent answers per question round. */
+  const answerDrafts = new Map();
+
+  /**
+   * @param {any} design
+   * @param {any} round
+   */
+  const roundKey = (design, round) => `${design.slug}:${round.round ?? ""}:${round.askedAt ?? ""}`;
+
   /** @param {any} design */
   function renderQuestions(design) {
     const container = $("questions");
+    let pendingSlot = /** @type {HTMLElement | null} */ (container.querySelector(":scope > .questions-pending"));
+    let historySlot = /** @type {HTMLElement | null} */ (container.querySelector(":scope > .questions-history"));
+    if (!pendingSlot || !historySlot) {
+      pendingSlot = h("div", { class: "questions-pending" });
+      historySlot = h("div", { class: "questions-history" });
+      container.replaceChildren(pendingSlot, historySlot);
+    }
     const rounds = design.clarifications ?? [];
     const pending = rounds.find((/** @type {any} */ r) => r.status === "pending");
     const count = $("questions-count");
     count.hidden = !pending;
     count.textContent = pending ? String(pending.questions.length) : "";
     count.classList.toggle("alert", Boolean(pending));
-    const children = [];
-    if (pending) children.push(questionForm(design, pending));
-    for (const round of rounds.filter((/** @type {any} */ r) => r.status === "answered").reverse()) {
-      children.push(
+
+    // The form is rebuilt only for a different round, so state pushes never touch inputs the user
+    // is typing in. Drafts restore answers if it is rebuilt (e.g. after switching designs).
+    const key = pending ? roundKey(design, pending) : null;
+    if (key !== questionsView.key) {
+      questionsView.key = key;
+      pendingSlot.replaceChildren(...(pending ? [questionForm(design, pending)] : []));
+    }
+
+    const answered = rounds.filter((/** @type {any} */ r) => r.status === "answered").reverse();
+    renderIfChanged(historySlot, JSON.stringify([Boolean(pending), answered]), () => {
+      if (!pending && answered.length === 0) return [h("p", { class: "muted", text: "No questions yet. The agent asks here when the request leaves important gaps." })];
+      return answered.map((/** @type {any} */ round) =>
         h("section", { class: "answered" }, [
           h("h2", { text: `Answered${round.answeredAt ? ` ${new Date(round.answeredAt).toLocaleString()}` : ""}` }),
           h(
@@ -670,9 +944,40 @@
           ),
         ]),
       );
+    });
+  }
+
+  /** @param {HTMLFormElement} form */
+  function readFormDraft(form) {
+    /** @type {Record<string, string | string[]>} */
+    const draft = {};
+    for (const el of Array.from(form.elements)) {
+      const field = /** @type {HTMLInputElement} */ (el);
+      if (!field.name) continue;
+      if (field.type === "checkbox" || field.type === "radio") {
+        const list = /** @type {string[]} */ (draft[field.name] ?? []);
+        if (field.checked) list.push(field.value);
+        draft[field.name] = list;
+      } else if ("value" in field) {
+        draft[field.name] = field.value;
+      }
     }
-    if (children.length === 0) children.push(h("p", { class: "muted", text: "No questions yet. The agent asks here when the request leaves important gaps." }));
-    container.replaceChildren(...children);
+    return draft;
+  }
+
+  /**
+   * @param {HTMLFormElement} form
+   * @param {Record<string, string | string[]> | undefined} draft
+   */
+  function applyFormDraft(form, draft) {
+    if (!draft) return;
+    for (const el of Array.from(form.elements)) {
+      const field = /** @type {HTMLInputElement} */ (el);
+      const saved = draft[field.name];
+      if (!field.name || saved === undefined) continue;
+      if (field.type === "checkbox" || field.type === "radio") field.checked = Array.isArray(saved) && saved.includes(field.value);
+      else field.value = String(saved);
+    }
   }
 
   /**
@@ -680,7 +985,8 @@
    * @param {any} round
    */
   function questionForm(design, round) {
-    const form = h("form", { class: "questions-form" });
+    const form = /** @type {HTMLFormElement} */ (h("form", { class: "questions-form" }));
+    const key = roundKey(design, round);
     if (round.intro) form.append(h("p", { text: round.intro }));
     for (const q of round.questions) {
       const name = `q-${q.id}`;
@@ -700,7 +1006,13 @@
       form.append(fieldset);
     }
     form.append(h("div", { class: "panel-actions" }, [h("button", { type: "submit", class: "primary", text: "Send answers to the agent" })]));
-    form.addEventListener("input", (event) => /** @type {HTMLElement} */ (event.target).closest("fieldset")?.classList.remove("invalid"));
+    applyFormDraft(form, answerDrafts.get(key));
+    const saveDraft = () => answerDrafts.set(key, readFormDraft(form));
+    form.addEventListener("input", (event) => {
+      /** @type {HTMLElement} */ (event.target).closest("fieldset")?.classList.remove("invalid");
+      saveDraft();
+    });
+    form.addEventListener("change", saveDraft);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       /** @type {Record<string, string | string[]>} */
@@ -733,6 +1045,7 @@
       }
       void run(async () => {
         await post("api/answers", { slug: design.slug, answers });
+        answerDrafts.delete(key);
         await refresh();
       }, "Answers sent to the agent");
     });
@@ -854,6 +1167,9 @@
    * @param {string} emptyText
    */
   function renderMarkdown(container, markdown, emptyText) {
+    const signature = JSON.stringify([markdown ?? null, editor.dark]);
+    if (renderedSignatures.get(container) === signature) return;
+    renderedSignatures.set(container, signature);
     if (!markdown) {
       container.replaceChildren(h("p", { class: "muted", text: emptyText }));
       return;
@@ -866,8 +1182,27 @@
     const html = w.DOMPurify.sanitize(w.marked.parse(markdown, { gfm: true }), { USE_PROFILES: { html: true } });
     container.innerHTML = html;
     for (const a of container.querySelectorAll("a[href]")) {
-      a.setAttribute("target", "_blank");
-      a.setAttribute("rel", "noopener noreferrer");
+      const href = a.getAttribute("href") ?? "";
+      if (/^(https?:|mailto:)/i.test(href)) {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener noreferrer");
+        continue;
+      }
+      // Relative links point at files next to design.md. The design's artifacts open their tab;
+      // other files only exist in the repository, so the link is shown as plain text.
+      const file = href.replace(/^\.\//, "").split(/[?#]/)[0];
+      const tab = ARTIFACT_TABS[file];
+      if (tab) {
+        a.setAttribute("href", `#${tab}`);
+        a.setAttribute("title", `Open the ${tab} tab`);
+        a.addEventListener("click", (event) => {
+          event.preventDefault();
+          selectTab(tab);
+        });
+      } else {
+        a.removeAttribute("href");
+        a.setAttribute("title", `${href} (a file in the repository)`);
+      }
     }
     const blocks = Array.from(container.querySelectorAll("pre > code.language-mermaid"));
     if (blocks.length > 0) void renderMermaid(blocks);
@@ -909,34 +1244,74 @@
     }
   }
 
-  function renderPolicies() {
+  /** Signature of the policies the table currently shows; typing keeps it in sync with ui.policies. */
+  let policiesShown = "";
+  let policyKeySeq = 0;
+
+  /**
+   * Give every policy row a stable identity (its id, or a page-local key for unsaved or id-less
+   * rows), so focus and edits follow the policy even when rows are added or removed elsewhere.
+   */
+  function assignPolicyKeys() {
+    const seen = new Set();
+    for (const p of ui.policies) {
+      if (!p._key) p._key = typeof p.id === "string" && p.id ? `id-${p.id}` : `new-${++policyKeySeq}`;
+      if (seen.has(p._key)) p._key = `new-${++policyKeySeq}`;
+      seen.add(p._key);
+    }
+  }
+
+  /** @param {boolean} [force] Rebuild even when the data is unchanged (rows added or removed). */
+  function renderPolicies(force = false) {
+    // An unreadable policies.json must be fixed in the repository; saving would overwrite it.
+    const error = ui.state?.policiesError ?? null;
+    const errorEl = $("policies-error");
+    errorEl.hidden = !error;
+    errorEl.textContent = error ?? "";
+    /** @type {HTMLButtonElement} */ ($("btn-save-policies")).disabled = Boolean(error);
+    /** @type {HTMLButtonElement} */ ($("btn-add-policy")).disabled = Boolean(error);
     const body = $("policy-rows");
+    assignPolicyKeys();
+    const signature = JSON.stringify(ui.policies);
+    if (!force && signature === policiesShown) return;
+    policiesShown = signature;
+    withFocusPreserved(body, () => buildPolicyRows(body));
+  }
+
+  /** @param {HTMLElement} body */
+  function buildPolicyRows(body) {
     body.replaceChildren(
-      ...ui.policies.map((p, index) => {
+      ...ui.policies.map((p) => {
+        const rowKey = p._key;
+        const indexOf = () => ui.policies.findIndex((x) => x._key === rowKey);
         const update = (/** @type {string} */ key, /** @type {any} */ value) => {
+          const index = indexOf();
+          if (index === -1) return;
           ui.policies[index] = { ...ui.policies[index], [key]: value };
           ui.policiesDirty = true;
+          policiesShown = JSON.stringify(ui.policies);
         };
         const terms = (/** @type {string} */ kind) => (p.check?.[kind] ?? []).join(", ");
         const setTerms = (/** @type {string} */ kind, /** @type {string} */ value) => {
           const list = value.split(",").map((s) => s.trim()).filter(Boolean);
-          const check = { ...(ui.policies[index].check ?? {}), [kind]: list };
+          const check = { ...(ui.policies[indexOf()]?.check ?? {}), [kind]: list };
           update("check", check);
         };
         return h("tr", {}, [
-          h("td", {}, [h("input", { type: "checkbox", checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
-          h("td", {}, [h("input", { type: "text", value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "checkbox", "data-focus-key": `${rowKey}:enabled`, checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:category`, value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:rule`, value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:forbid`, value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:require`, value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
           h("td", {}, [
             h("button", {
               type: "button",
               text: "Remove",
               onclick: () => {
-                ui.policies.splice(index, 1);
+                const index = indexOf();
+                if (index !== -1) ui.policies.splice(index, 1);
                 ui.policiesDirty = true;
-                renderPolicies();
+                renderPolicies(true);
               },
             }),
           ]),
@@ -952,16 +1327,42 @@
     for (const btn of document.querySelectorAll(".tabs button")) {
       btn.addEventListener("click", () => selectTab(/** @type {HTMLElement} */ (btn).dataset.tab ?? "diagram"));
     }
+    $("tabs").addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
+      const buttons = /** @type {HTMLButtonElement[]} */ (Array.from(document.querySelectorAll(".tabs button"))).filter((b) => !b.disabled);
+      const index = buttons.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
+      if (index === -1 || buttons.length === 0) return;
+      /** @type {Record<string, number>} */
+      const moves = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      const next = buttons[(moves[event.key] + buttons.length) % buttons.length];
+      selectTab(next.dataset.tab ?? "diagram");
+      next.focus();
+    });
     $("design-select").addEventListener("change", (/** @type {Event} */ e) => {
       const slug = /** @type {HTMLSelectElement} */ (e.target).value || null;
       editor.viewingVersion = null;
-      void run(() => post("api/view", { slug }));
+      void run(() => postView({ slug }));
     });
     $("version-select").addEventListener("change", (/** @type {Event} */ e) => {
       const value = /** @type {HTMLSelectElement} */ (e.target).value;
       viewVersion(value ? Number(value) : null);
     });
-    $("btn-approve").addEventListener("click", () => run(() => action("approve"), "Approved. The agent was notified."));
+    $("btn-approve").addEventListener("click", () =>
+      run(async () => {
+        if (editor.viewingVersion != null) throw new Error("You are viewing an older version. Go back to the current version to approve it.");
+        // Approve the design selected when the button was pressed, never one selected meanwhile.
+        const slug = ui.slug;
+        await settleEdits();
+        if (ui.slug !== slug) throw new Error("The selected design changed before approval. Nothing was approved.");
+        if (ui.tab === "diagram" && !editorShows(() => editor.loadedSlug === slug)) {
+          throw new Error("Wait for the current diagram to finish loading before approving.");
+        }
+        const shown = editor.loadedSlug === slug && editor.loadedVersion != null && !editor.readOnly;
+        // Approve exactly the version the user looked at; the extension rejects it if it moved on.
+        await action("approve", { slug, version: shown ? editor.loadedVersion : ui.state?.design?.version });
+      }, "Approved. The agent was notified."),
+    );
     $("btn-publish").addEventListener("click", () => {
       if (window.confirm("Ask the agent to export, commit this design on a branch, open a pull request and comment on the issue?")) {
         void run(() => action("publish"), "Publish request sent to the agent");
@@ -1008,8 +1409,15 @@
         /** @type {HTMLDetailsElement} */ (btn.closest("details")).open = false;
         const format = /** @type {HTMLElement} */ (btn).dataset.export ?? "png";
         void run(async () => {
-          const data = await exportData(format);
-          const res = await action("export", { format, data });
+          // Exports become the design's canonical images, so only the current, unhighlighted
+          // diagram can be exported. The result is bound to the design and version it showed.
+          if (editor.viewingVersion != null) throw new Error("You are viewing an older version. Go back to the current version to export.");
+          if (highlightKey()) throw new Error("Clear the highlight before exporting.");
+          const slug = ui.slug;
+          if (!slug) throw new Error("No design selected");
+          await settleEdits();
+          const result = await exportData(format, () => editor.loadedSlug === slug && !editor.loadedHighlighted && !editor.readOnly);
+          const res = await action("export", { slug: result.slug, format, data: result.data, version: result.version });
           toast(`Saved ${res.file}`);
         });
       });
@@ -1024,13 +1432,15 @@
       }),
     );
     $("btn-add-policy").addEventListener("click", () => {
-      ui.policies.push({ category: "governance", rule: "", enabled: true });
+      const policy = { category: "governance", rule: "", enabled: true, _key: `new-${++policyKeySeq}` };
+      ui.policies.push(policy);
       ui.policiesDirty = true;
-      renderPolicies();
+      renderPolicies(true);
+      /** @type {HTMLInputElement | null} */ ($("policy-rows").querySelector(`[data-focus-key="${CSS.escape(policy._key)}:rule"]`))?.focus();
     });
     $("btn-save-policies").addEventListener("click", () =>
       run(async () => {
-        await post("api/policies", { policies: ui.policies.filter((p) => String(p.rule ?? "").trim()) });
+        await post("api/policies", { policies: ui.policies.filter((p) => String(p.rule ?? "").trim()).map(({ _key, ...p }) => p) });
         ui.policiesDirty = false;
         await refresh();
       }, "Policies saved"),
@@ -1044,6 +1454,17 @@
     events.addEventListener("view", (e) => {
       const view = JSON.parse(/** @type {MessageEvent} */ (e).data);
       const slugChanged = view.slug !== ui.slug;
+      if (view.viewId && ownViews.delete(view.viewId)) {
+        // The echo of this page's own view post. Older echoes are superseded by later local choices
+        // and never change the tab; the latest one reconciles it (an agent view can switch the tab
+        // between the post and its echo). A design change still needs a full refresh.
+        if (view.viewId === latestOwnView && view.tab && view.tab !== ui.tab) showTab(view.tab);
+        if (slugChanged) {
+          editor.viewingVersion = null;
+          void refresh().then(() => loadDiagram(true));
+        } else if (refreshing) void refresh();
+        return;
+      }
       if (slugChanged) editor.viewingVersion = null;
       if (view.tab && view.tab !== ui.tab) {
         ui.tab = view.tab;

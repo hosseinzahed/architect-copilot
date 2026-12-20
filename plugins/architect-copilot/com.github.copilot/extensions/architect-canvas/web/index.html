@@ -22,13 +22,13 @@
       <button id="btn-publish" type="button" class="needs-diagram" title="Ask the agent to export, commit, open a pull request and comment on the issue">Publish</button>
     </header>
 
-    <nav class="tabs" role="tablist" aria-label="Architect views">
-      <button type="button" role="tab" data-tab="diagram">Diagram</button>
-      <button type="button" role="tab" data-tab="questions">Questions <span class="count" id="questions-count" hidden></span></button>
-      <button type="button" role="tab" data-tab="assessment">Assessment <span class="count" id="assessment-count" hidden></span></button>
-      <button type="button" role="tab" data-tab="design">Design</button>
-      <button type="button" role="tab" data-tab="sequence">Sequence</button>
-      <button type="button" role="tab" data-tab="policies">Policies</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Architect views">
+      <button type="button" role="tab" id="tabbtn-diagram" aria-controls="tab-diagram" aria-selected="false" tabindex="-1" data-tab="diagram">Diagram</button>
+      <button type="button" role="tab" id="tabbtn-questions" aria-controls="tab-questions" aria-selected="false" tabindex="-1" data-tab="questions">Questions <span class="count" id="questions-count" hidden></span></button>
+      <button type="button" role="tab" id="tabbtn-assessment" aria-controls="tab-assessment" aria-selected="false" tabindex="-1" data-tab="assessment">Assessment <span class="count" id="assessment-count" hidden></span></button>
+      <button type="button" role="tab" id="tabbtn-design" aria-controls="tab-design" aria-selected="false" tabindex="-1" data-tab="design">Design</button>
+      <button type="button" role="tab" id="tabbtn-sequence" aria-controls="tab-sequence" aria-selected="false" tabindex="-1" data-tab="sequence">Sequence</button>
+      <button type="button" role="tab" id="tabbtn-policies" aria-controls="tab-policies" aria-selected="false" tabindex="-1" data-tab="policies">Policies</button>
     </nav>
 
     <div id="banner" class="banner" hidden>
@@ -47,7 +47,7 @@
         <div id="design-list" class="cards"></div>
       </section>
 
-      <section id="tab-diagram" class="tab-panel" role="tabpanel" hidden>
+      <section id="tab-diagram" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-diagram" tabindex="0" hidden>
         <div class="toolbar">
           <label class="visually-hidden" for="version-select">Version</label>
           <select id="version-select" title="Version history"></select>
@@ -77,11 +77,11 @@
         </div>
       </section>
 
-      <section id="tab-questions" class="tab-panel panel" role="tabpanel" hidden>
+      <section id="tab-questions" class="tab-panel panel" role="tabpanel" aria-labelledby="tabbtn-questions" tabindex="0" hidden>
         <div id="questions"></div>
       </section>
 
-      <section id="tab-assessment" class="tab-panel panel" role="tabpanel" hidden>
+      <section id="tab-assessment" class="tab-panel panel" role="tabpanel" aria-labelledby="tabbtn-assessment" tabindex="0" hidden>
         <div class="panel-actions">
           <button type="button" id="btn-reassess-2" class="needs-diagram">Re-assess</button>
           <label><input type="checkbox" id="show-pass" /> Show passed checks</label>
@@ -89,23 +89,24 @@
         <div id="assessment"></div>
       </section>
 
-      <section id="tab-design" class="tab-panel panel" role="tabpanel" hidden>
+      <section id="tab-design" class="tab-panel panel" role="tabpanel" aria-labelledby="tabbtn-design" tabindex="0" hidden>
         <div id="overview"></div>
         <article id="design-doc" class="markdown"></article>
       </section>
 
-      <section id="tab-sequence" class="tab-panel panel" role="tabpanel" hidden>
+      <section id="tab-sequence" class="tab-panel panel" role="tabpanel" aria-labelledby="tabbtn-sequence" tabindex="0" hidden>
         <div class="panel-actions">
           <button type="button" id="btn-sequence" class="needs-diagram">Generate from diagram</button>
         </div>
         <article id="sequence-doc" class="markdown"></article>
       </section>
 
-      <section id="tab-policies" class="tab-panel panel" role="tabpanel" hidden>
+      <section id="tab-policies" class="tab-panel panel" role="tabpanel" aria-labelledby="tabbtn-policies" tabindex="0" hidden>
         <p class="muted">
           Team-wide governance rules in <code>docs/architecture/policies.json</code>. The agent honors enabled policies;
           policies with forbidden or required terms are also checked automatically during assessment.
         </p>
+        <p id="policies-error" class="error-text" role="alert" hidden></p>
         <table class="policies">
           <thead>
             <tr>
@@ -130,7 +131,7 @@
       <form method="dialog">
         <h2 id="prompt-title"></h2>
         <p id="prompt-help" class="muted"></p>
-        <textarea id="prompt-text" rows="5"></textarea>
+        <textarea id="prompt-text" rows="5" aria-labelledby="prompt-title" aria-describedby="prompt-help"></textarea>
         <div class="dialog-actions">
           <button value="cancel" type="submit">Cancel</button>
           <button value="ok" type="submit" class="primary">Send to agent</button>

@@ -145,6 +145,30 @@ try {
   });
   await page.goto(url);
   const drawio = () => page.frames().find((f) => f.url().startsWith("https://embed.diagrams.net/"));
+  /**
+   * Type, let the agent write a file (the store watcher pushes a `changed` event and the page
+   * refreshes), then keep typing. Returns whether the same element kept focus and the full text.
+   * @param {string} selector
+   * @param {string} first
+   * @param {string} second
+   * @param {string} file artifact the "agent" writes in the design folder
+   */
+  const typeAcrossRefresh = async (selector, first, second, file) => {
+    await page.keyboard.type(first);
+    await page.evaluate((sel) => {
+      const el = /** @type {HTMLElement} */ (document.querySelector(sel));
+      el.dataset.probe = "original";
+    }, selector);
+    const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/state"));
+    await writeFile(path.join(root, "docs", "architecture", slug, file), `# Agent write ${Date.now()}\n`);
+    await refreshed;
+    await page.waitForTimeout(300);
+    await page.keyboard.type(second);
+    return page.evaluate((sel) => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector(sel));
+      return { sameElement: el?.dataset.probe === "original", focused: document.activeElement === el, value: el?.value };
+    }, selector);
+  };
   /** @param {string} expr */
   const inDrawio = (expr) => /** @type {Promise<any>} */ (drawio()?.evaluate(expr) ?? Promise.resolve(undefined));
 
@@ -181,6 +205,24 @@ try {
     assert.match(sent[0], /^\[Canvas\] The user answered the clarifying questions/);
     assert.match(sent[0], /> West Europe; Sweden Central/);
     await page.waitForSelector(".answered dt");
+  });
+
+  await step("an unsent question answer keeps focus and text across state pushes and design switches", async () => {
+    await service.askQuestions(slug, { questions: [{ id: "notes", question: "Anything else we should know?", type: "text" }] });
+    await page.click('[data-tab="questions"]');
+    await page.waitForSelector('textarea[name="q-notes"]');
+    await page.click('textarea[name="q-notes"]');
+    const probe = await typeAcrossRefresh('textarea[name="q-notes"]', "abc", "def", "design.md");
+    assert.deepEqual(probe, { sameElement: true, focused: true, value: "abcdef" });
+    // Switching to another design and back rebuilds the form; the draft is restored.
+    await page.selectOption("#design-select", other.slug);
+    await page.waitForSelector('textarea[name="q-notes"]', { state: "detached" });
+    await page.selectOption("#design-select", slug);
+    await page.waitForSelector('textarea[name="q-notes"]');
+    assert.equal(await page.inputValue('textarea[name="q-notes"]'), "abcdef");
+    await page.click("text=Send answers to the agent");
+    await until(() => sent.some((m) => m.includes("> abcdef")), "draft answer sent");
+    await page.waitForSelector('textarea[name="q-notes"]', { state: "detached" });
   });
 
   await step("an edit in the editor is synced to the model as a user edit", async () => {
@@ -305,15 +347,50 @@ try {
     await page.screenshot({ path: path.join(SCREENSHOTS, "5-sequence.png"), fullPage: true });
   });
 
-  await step("policies can be added and saved", async () => {
+  await step("policies can be added and saved while state pushes arrive", async () => {
     await page.click('[data-tab="policies"]');
     await page.click("#btn-add-policy");
-    await page.fill("#policy-rows tr:last-child td:nth-child(3) input", "No public IP addresses");
-    await page.fill("#policy-rows tr:last-child td:nth-child(4) input", "public-ip");
+    const rule = '#policy-rows tr:last-child [data-focus-key$=":rule"]';
+    assert.equal(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), rule), true, "the new rule input has focus");
+    const probe = await typeAcrossRefresh(rule, "No public", " IP addresses", "design.md");
+    assert.deepEqual(probe, { sameElement: true, focused: true, value: "No public IP addresses" });
+    await page.fill('#policy-rows tr:last-child [data-focus-key$=":forbid"]', "public-ip");
     await page.click("#btn-save-policies");
-    await until(() => existsSync(path.join(root, "docs/architecture/policies.json")), "policies.json");
-    const saved = JSON.parse(await readFile(path.join(root, "docs/architecture/policies.json"), "utf8"));
+    const file = path.join(root, "docs/architecture/policies.json");
+    /** @type {any} */
+    let saved = null;
+    await until(async () => {
+      try {
+        saved = JSON.parse(await readFile(file, "utf8"));
+        return saved.policies?.[0]?.rule === "No public IP addresses";
+      } catch {
+        return false;
+      }
+    }, "saved policy content");
     assert.deepEqual(saved.policies[0].check, { forbid: ["public-ip"] });
+  });
+
+  await step("policy rows keep their identity when another canvas removes a policy", async () => {
+    await service.savePolicies([
+      { id: "eu", category: "compliance", rule: "Data stays in the EU" },
+      { id: "tls", category: "security", rule: "TLS 1.2 or later" },
+      { id: "tags", category: "governance", rule: "Resources are tagged" },
+    ]);
+    await page.waitForSelector('[data-focus-key="id-tags:rule"]');
+    await page.focus('[data-focus-key="id-tls:rule"]');
+    const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/state"));
+    await service.savePolicies([
+      { id: "tls", category: "security", rule: "TLS 1.2 or later" },
+      { id: "tags", category: "governance", rule: "Resources are tagged" },
+    ]);
+    await refreshed;
+    await page.waitForSelector('[data-focus-key="id-eu:rule"]', { state: "detached" });
+    assert.equal(await page.evaluate(() => /** @type {HTMLInputElement} */ (document.activeElement).value), "TLS 1.2 or later", "focus stays on the same policy");
+    await page.keyboard.press("End");
+    await page.keyboard.type(" only");
+    await page.click("#btn-save-policies");
+    await until(async () => (await service.store.readPolicies()).some((/** @type {any} */ p) => p.rule === "TLS 1.2 or later only"), "edited the focused policy");
+    assert.ok((await service.store.readPolicies()).some((/** @type {any} */ p) => p.rule === "Resources are tagged"), "the other policy is unchanged");
   });
 
   await step("agent canvas actions: get_selection and export round-trip through the page", async () => {
@@ -326,6 +403,233 @@ try {
     const svg = await instance.invokeAction("export", { format: "xmlsvg" });
     assert.equal(svg.file, `docs/architecture/${slug}/architecture.drawio.svg`);
     assert.match(await readFile(path.join(root, svg.file), "utf8"), /^<svg/);
+  });
+
+  await step("a superseded diagram response never replaces the newer selection", async () => {
+    if (useRealDrawio) return;
+    await page.click('[data-tab="diagram"]');
+    /** @type {() => void} */
+    let release = () => undefined;
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    let held = false;
+    /** @param {import("playwright-core").Route} route */
+    const hold = async (route) => {
+      if (held) return route.continue();
+      held = true;
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    };
+    await page.route("**/api/diagram*", hold);
+    try {
+      await page.selectOption("#design-select", other.slug);
+      await until(() => held, "held request for the other design");
+      await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design loaded by a newer request");
+      await page.selectOption("#design-select", slug);
+      await until(async () => /label="Buyer"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "current design loaded");
+      await page.waitForTimeout(1000);
+      const loads = await inDrawio("window.loads");
+      release();
+      await page.waitForTimeout(800);
+      assert.equal(await inDrawio("window.loads"), loads, "the stale response was discarded");
+      assert.doesNotMatch((await inDrawio("window.lastLoad")).xml, /label="Solo"/);
+      assert.equal(await page.inputValue("#design-select"), slug);
+    } finally {
+      release();
+      await page.unroute("**/api/diagram*", hold);
+    }
+  });
+
+  await step("a failed diagram fetch is retried on the next refresh", async () => {
+    if (useRealDrawio) return;
+    let failed = false;
+    /** @param {import("playwright-core").Route} route */
+    const failOnce = async (route) => {
+      if (failed) return route.continue();
+      failed = true;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, error: "simulated outage" }) });
+    };
+    await page.route("**/api/diagram*", failOnce);
+    try {
+      const before = await service.getState(slug);
+      await service.patchDiagram(slug, before.version, [{ op: "add_node", node: { id: "search", label: "Search", service: "Azure AI Search", tier: "ai" } }]);
+      await until(() => failed, "failed fetch");
+      await page.waitForSelector("#toast.error:not([hidden])");
+      await writeFile(path.join(root, "docs/architecture", slug, "design.md"), `# Retry ${Date.now()}\n`);
+      await until(async () => /label="Search"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "retried load");
+    } finally {
+      await page.unroute("**/api/diagram*", failOnce);
+    }
+  });
+
+  await step("an edit right after a load is saved, and toolbar actions wait for pending edits", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    // Inside the post-load settle window: such edits used to be dropped.
+    const xml = String(await inDrawio("window.currentXml()"));
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), xml.replace('label="Search"', 'label="Catalog Search"'));
+    await until(async () => (await service.getState(slug)).diagram.nodes.some((/** @type {any} */ n) => n.label === "Catalog Search"), "edit in the settle window saved");
+    // Fix immediately after an edit: the edit is saved first and survives the fix.
+    await page.waitForTimeout(1600);
+    const next = String(await inDrawio("window.currentXml()"));
+    await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), next.replace('label="Catalog Search"', 'label="Product Search"'));
+    await page.click("#btn-fix");
+    await until(async () => /Layout fixed/.test(String(await page.textContent("#toast"))), "fix finished");
+    assert.equal(await page.isVisible("#toast.error"), false);
+    const state = await service.getState(slug);
+    assert.ok(state.diagram.nodes.some((/** @type {any} */ n) => n.label === "Product Search"), "the pending edit was saved before the fix");
+  });
+
+  await step("formatting-only edits right after a load are saved; identical re-serializations are not", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    const before = await service.getState(slug);
+    const loads = await inDrawio("window.loads");
+    await service.patchDiagram(slug, before.version, [{ op: "update_node", id: "kv", node: { label: "Vault" } }]);
+    await until(async () => (await inDrawio("window.loads")) > loads, "reload after patch");
+    const loaded = String(await inDrawio("window.lastLoad.xml"));
+    let edits = 0;
+    /** @param {import("playwright-core").Request} request */
+    const count = (request) => {
+      if (request.url().endsWith("/api/edit")) edits++;
+    };
+    page.on("request", count);
+    // draw.io re-serializing the loaded diagram (attribute order, whitespace) is not an edit.
+    const reserialized = loaded.replace(/<mxGraphModel /, '<mxGraphModel  ').replace(/\/>/g, " />");
+    await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), reserialized);
+    await page.waitForTimeout(2500);
+    page.off("request", count);
+    assert.equal(edits, 0, "no save for an identical diagram");
+    // A style change inside the settle window is saved without a new version.
+    const styled = loaded.replace(/(<mxCell id="edge-[^"]*" [^>]*style=")/, "$1strokeColor=#ff0000;");
+    assert.notEqual(styled, loaded);
+    await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), styled);
+    const file = path.join(root, "docs/architecture", slug, "architecture.drawio");
+    await until(async () => (await readFile(file, "utf8")).includes("strokeColor=#ff0000;"), "formatting edit persisted");
+    assert.equal((await service.getState(slug)).version, before.version + 1, "no version for formatting");
+  });
+
+  await step("a failed save blocks toolbar actions until it is retried successfully", async () => {
+    if (useRealDrawio) return;
+    await page.waitForTimeout(1600);
+    let failures = 2;
+    /** @param {import("playwright-core").Route} route */
+    const flaky = async (route) => {
+      if (failures-- > 0) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, error: "simulated outage" }) });
+      return route.continue();
+    };
+    await page.route("**/api/edit", flaky);
+    try {
+      const before = await service.getState(slug);
+      const xml = String(await inDrawio("window.currentXml()"));
+      await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), xml.replace('label="Vault"', 'label="Key Store"'));
+      await until(() => failures === 1, "first save failed");
+      await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+      // Fix retries the failed save first; it fails again, so Fix does not run.
+      await page.click("#btn-fix");
+      await until(async () => /could not be saved/.test(String(await page.textContent("#toast"))), "fix blocked");
+      assert.equal((await service.getState(slug)).version, before.version, "nothing changed");
+      // The next attempt retries the save, then fixes the layout on top of it.
+      await page.click("#btn-fix");
+      await until(async () => /Layout fixed/.test(String(await page.textContent("#toast"))), "fix after retry");
+      assert.ok((await service.getState(slug)).diagram.nodes.some((/** @type {any} */ n) => n.label === "Key Store"), "the edit survived");
+    } finally {
+      await page.unroute("**/api/edit", flaky);
+    }
+  });
+
+  await step("approval is cancelled when the design changes while a save is pending", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    await page.waitForTimeout(1600);
+    /** @type {() => void} */
+    let release = () => undefined;
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    /** @param {import("playwright-core").Route} route */
+    const hold = async (route) => {
+      await gate;
+      await route.continue();
+    };
+    await page.route("**/api/edit", hold);
+    try {
+      const statusBefore = [(await service.getState(slug)).status, (await service.getState(other.slug)).status];
+      const xml = String(await inDrawio("window.currentXml()"));
+      await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), xml.replace('label="Key Store"', 'label="Key Store 2"'));
+      const saving = page.waitForRequest((r) => r.url().endsWith("/api/edit"));
+      await page.click("#btn-approve");
+      await saving;
+      await page.selectOption("#design-select", other.slug);
+      await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design shown");
+      release();
+      await until(async () => /selected design changed/.test(String(await page.textContent("#toast"))), "approval cancelled");
+      assert.deepEqual([(await service.getState(slug)).status, (await service.getState(other.slug)).status], statusBefore, "nothing was approved");
+    } finally {
+      release();
+      await page.unroute("**/api/edit", hold);
+    }
+    await page.selectOption("#design-select", slug);
+    await until(async () => /label="Key Store 2"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "first design shown again");
+  });
+
+  await step("older versions are read-only: no approval, no export", async () => {
+    if (useRealDrawio) return;
+    const png = path.join(root, "docs/architecture", slug, "architecture.png");
+    const before = existsSync(png) ? await readFile(png) : null;
+    const older = await page.$$eval("#version-select option", (options) => options.map((o) => /** @type {HTMLOptionElement} */ (o).value).filter(Boolean));
+    await page.selectOption("#version-select", older[older.length - 1]);
+    await page.waitForSelector("#version-notice:not([hidden])");
+    assert.equal(await page.isDisabled("#btn-approve"), true);
+    await page.click("details.menu summary");
+    await page.click('[data-export="png"]');
+    await page.waitForSelector("#toast.error:not([hidden])");
+    assert.match(String(await page.textContent("#toast")), /older version/);
+    assert.deepEqual(existsSync(png) ? await readFile(png) : null, before, "nothing was written");
+    await page.click("text=Back to current");
+    await page.waitForSelector("#version-notice", { state: "hidden" });
+    assert.equal(await page.isDisabled("#btn-approve"), false);
+  });
+
+  await step("an agent export names its design: the canvas switches to it and clears the highlight", async () => {
+    if (useRealDrawio) return;
+    await instance.invokeAction("highlight_nodes", { slug, nodeIds: ["db"] });
+    await page.selectOption("#design-select", other.slug);
+    await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design shown");
+    const result = await instance.invokeAction("export", { slug, format: "svg" });
+    assert.equal(result.file, `docs/architecture/${slug}/architecture.svg`);
+    assert.equal(await page.inputValue("#design-select"), slug);
+    const exported = (await inDrawio("window.lastLoad")).xml;
+    assert.match(exported, /label="Product Search"/);
+    assert.doesNotMatch(exported, /imageBorder=#e11d48/, "the highlighted preview was not exported");
+    assert.equal(instance.highlight, null);
+  });
+
+  await step("design.md links to the design's artifacts open their tabs", async () => {
+    await writeFile(
+      path.join(root, "docs/architecture", slug, "design.md"),
+      "# Links\n\nSee the [assessment](assessment.md), the [diagram](./architecture.drawio) and [notes](notes/adr-1.md).\n",
+    );
+    await page.click('[data-tab="design"]');
+    await page.waitForSelector("#design-doc a[title='Open the assessment tab']");
+    assert.equal(await page.getAttribute("#design-doc a:text('notes')", "href"), null, "other relative files are plain text");
+    await page.click("#design-doc a:text('assessment')");
+    assert.equal(await page.getAttribute('[data-tab="assessment"]', "aria-selected"), "true");
+    assert.equal(await page.isVisible("#tab-assessment"), true);
+  });
+
+  await step("tabs are an accessible tab widget with arrow-key navigation", async () => {
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-controls"), "tab-design");
+    assert.equal(await page.getAttribute("#tab-design", "aria-labelledby"), "tabbtn-design");
+    assert.equal(await page.getAttribute('[data-tab="assessment"]', "tabindex"), "0");
+    assert.equal(await page.getAttribute('[data-tab="design"]', "tabindex"), "-1");
+    await page.focus('[data-tab="assessment"]');
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-selected"), "true");
+    assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.tab), "design");
+    await page.keyboard.press("End");
+    assert.equal(await page.getAttribute('[data-tab="policies"]', "aria-selected"), "true");
+    await page.keyboard.press("Home");
+    assert.equal(await page.getAttribute('[data-tab="diagram"]', "aria-selected"), "true");
+    assert.equal(await page.getAttribute("#prompt-text", "aria-labelledby"), "prompt-title");
   });
 
   await step("toolbar buttons post attributed messages to the agent", async () => {
@@ -341,6 +645,47 @@ try {
     await page.click("#btn-approve");
     await until(async () => (await service.getState(slug)).status === "approved", "approval");
     assert.ok(sent.some((m) => m.startsWith("[Canvas] The user approved the design")));
+  });
+
+  await step("the latest echo reconciles the tab when an agent view arrives in between", async () => {
+    await page.click('[data-tab="diagram"]');
+    await page.waitForTimeout(500);
+    /** @type {() => void} */
+    let release = () => undefined;
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    /** @param {import("playwright-core").Route} route */
+    const hold = async (route) => {
+      await gate;
+      await route.continue();
+    };
+    await page.route("**/api/view", hold);
+    try {
+      await page.click('[data-tab="design"]');
+      await instance.invokeAction("show", { tab: "assessment" });
+      await until(async () => (await page.getAttribute('[data-tab="assessment"]', "aria-selected")) === "true", "agent view shown");
+      release();
+      await until(() => instance.tab === "design", "server applied the click");
+      await until(async () => (await page.getAttribute('[data-tab="design"]', "aria-selected")) === "true", "page reconciled to the server");
+    } finally {
+      release();
+      await page.unroute("**/api/view", hold);
+    }
+  });
+
+  await step("echoes of the page's own tab changes are not re-applied", async () => {
+    await page.waitForTimeout(1000);
+    let stateFetches = 0;
+    /** @param {import("playwright-core").Request} request */
+    const count = (request) => {
+      if (request.url().endsWith("/api/state")) stateFetches++;
+    };
+    page.on("request", count);
+    for (const tab of ["assessment", "design", "sequence", "policies", "questions", "assessment", "design"]) await page.click(`[data-tab="${tab}"]`);
+    await page.waitForTimeout(1000);
+    page.off("request", count);
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-selected"), "true");
+    assert.equal(instance.tab, "design", "the server follows the page");
+    assert.equal(stateFetches, 0, "own echoes trigger no refresh");
   });
 
   await step("dark mode follows the host attribute and reloads the editor in dark mode", async () => {

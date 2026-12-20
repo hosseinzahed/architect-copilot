@@ -137,12 +137,14 @@ export const AZURE_SERVICES = [
  * @type {Record<string, string[]>}
  */
 export const AZURE_CAPABILITIES = {
-  "front-door": ["entry-point", "load-balancing", "ingress-protection", "caching"],
-  "application-gateway": ["entry-point", "load-balancing", "ingress-protection"],
+  // Front Door and Application Gateway protect ingress only with a WAF policy (properties.waf,
+  // properties.wafPolicy or a WAF SKU); the registry adds the WAF capabilities in that case.
+  "front-door": ["entry-point", "load-balancing", "caching"],
+  "application-gateway": ["entry-point", "load-balancing"],
   "load-balancer": ["entry-point", "load-balancing"],
   "traffic-manager": ["load-balancing"],
   cdn: ["entry-point", "caching"],
-  waf: ["entry-point", "ingress-protection"],
+  waf: ["entry-point", "ingress-protection", "web-application-firewall"],
   firewall: ["ingress-protection"],
   "ddos-protection": ["ingress-protection"],
   "api-management": ["entry-point"],
@@ -153,7 +155,7 @@ export const AZURE_CAPABILITIES = {
   expressroute: ["private-networking"],
   "virtual-wan": ["private-networking"],
   "entra-id": ["identity"],
-  "managed-identity": ["identity", "workload-identity"],
+  "managed-identity": ["workload-identity"],
   "key-vault": ["secrets"],
   sentinel: ["threat-protection"],
   "defender-for-cloud": ["threat-protection"],
@@ -247,7 +249,6 @@ export const CAF_ABBREVIATIONS = {
   mariadb: "maria",
   "cosmos-db": "cosmos",
   redis: "redis",
-  "data-lake": "dls",
   "service-bus": "sbns",
   "event-hubs": "evhns",
   "event-grid": "evgt",
@@ -274,5 +275,5 @@ export const CAF_ABBREVIATIONS = {
   "resource-group": "rg",
 };
 
-/** Storage accounts: no hyphens, "st" prefix, 3–24 lowercase letters and digits. */
-export const STORAGE_ICON_IDS = new Set(["storage-account", "blob-storage", "file-storage", "queue-storage", "table-storage"]);
+/** Storage accounts (including ADLS Gen2): no hyphens, "st" prefix, 3–24 lowercase letters and digits. */
+export const STORAGE_ICON_IDS = new Set(["storage-account", "blob-storage", "file-storage", "queue-storage", "table-storage", "data-lake"]);

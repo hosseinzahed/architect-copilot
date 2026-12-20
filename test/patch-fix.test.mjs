@@ -198,7 +198,7 @@ test("fix: routes a client through an edge service before the app", () => {
       title: "x",
       nodes: [
         { id: "user", label: "User", tier: "client" },
-        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge", properties: { waf: "Prevention" } },
         { id: "app", label: "Web App", service: "Azure App Service", tier: "compute" },
       ],
       connections: [{ from: "user", to: "app" }],
@@ -209,6 +209,66 @@ test("fix: routes a client through an edge service before the app", () => {
   assert.ok(conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "fd"));
   assert.ok(conns.some((/** @type {any} */ c) => c.from === "fd" && c.to === "app" && c.label === "Protected HTTPS"));
   assert.ok(!conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "app"));
+  const noWaf = fixDiagram(
+    {
+      title: "x",
+      nodes: [
+        { id: "user", label: "User", tier: "client" },
+        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+        { id: "app", label: "Web App", service: "Azure App Service", tier: "compute" },
+      ],
+      connections: [{ from: "user", to: "app" }],
+    },
+    { registry },
+  );
+  assert.ok(noWaf.data?.connections.some((/** @type {any} */ c) => c.from === "fd" && c.to === "app" && c.label === "HTTPS"), "no WAF policy, no protected label");
+});
+
+test("fix: never inserts a gateway that already fronts another app", () => {
+  const result = fixDiagram(
+    {
+      title: "x",
+      nodes: [
+        { id: "user", label: "User", tier: "client" },
+        { id: "apim", label: "APIM", service: "Azure API Management", tier: "edge" },
+        { id: "a", label: "App A", service: "Azure App Service", tier: "compute" },
+        { id: "b", label: "App B", service: "Azure App Service", tier: "compute" },
+      ],
+      connections: [
+        { from: "user", to: "apim" },
+        { from: "apim", to: "a" },
+        { from: "user", to: "b" },
+      ],
+    },
+    { registry },
+  );
+  const conns = result.data?.connections ?? [];
+  assert.ok(conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "b"), "direct edge kept");
+  assert.ok(!conns.some((/** @type {any} */ c) => c.from === "apim" && c.to === "b"));
+  assert.ok(result.issues.some((/** @type {string} */ i) => i.includes("App B") && i.includes("Review")));
+});
+
+test("fix: a single unused gateway fronts only one of several directly called apps", () => {
+  const result = fixDiagram(
+    {
+      title: "x",
+      nodes: [
+        { id: "user", label: "User", tier: "client" },
+        { id: "apim", label: "APIM", service: "Azure API Management", tier: "edge" },
+        { id: "a", label: "App A", service: "Azure App Service", tier: "compute" },
+        { id: "b", label: "App B", service: "Azure App Service", tier: "compute" },
+      ],
+      connections: [
+        { from: "user", to: "a" },
+        { from: "user", to: "b" },
+      ],
+    },
+    { registry },
+  );
+  const conns = result.data?.connections ?? [];
+  assert.ok(conns.some((/** @type {any} */ c) => c.from === "apim" && c.to === "a"));
+  assert.ok(!conns.some((/** @type {any} */ c) => c.from === "apim" && c.to === "b"), "the gateway now fronts App A");
+  assert.ok(conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "b"));
 });
 
 test("fix: does not route clients through non-entry edge services", () => {
