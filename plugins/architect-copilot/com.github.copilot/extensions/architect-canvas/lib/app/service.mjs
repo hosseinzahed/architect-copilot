@@ -636,7 +636,7 @@ export function createDesignService(store, registry) {
      */
     async reopenQuestions(slug, roundNumber) {
       const model = await load(slug);
-      const round = (model.clarifications ?? []).find((/** @type {any} */ c) => c.round === roundNumber && c.status === "answered");
+      const round = (model.clarifications ?? []).findLast((/** @type {any} */ c) => c.round === roundNumber && c.status === "answered");
       if (!round) return { reopened: false };
       round.status = "pending";
       delete round.answeredAt;
