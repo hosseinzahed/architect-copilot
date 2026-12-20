@@ -645,7 +645,8 @@
     if (!payload.slug) return (await exportData(format)).data;
     const { slug, version } = payload;
     editor.viewingVersion = null;
-    if (ui.slug !== slug || ui.state?.design?.version !== version || highlightKey()) await refresh();
+    await settleEdits();
+    await refresh();
     if (ui.slug !== slug) throw new Error(`The canvas is not showing ${slug}`);
     if (ui.state?.design?.version !== version) throw new Error("The design changed before the export started. Export again.");
     render();
