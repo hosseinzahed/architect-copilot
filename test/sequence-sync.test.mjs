@@ -39,6 +39,23 @@ test("sequence: participants follow the flow from entry points", () => {
   assert.ok(validateMermaidSequence(out));
 });
 
+test("sequence: messages follow the flow, not the connection array order", () => {
+  const out = generateMermaidSequence(
+    "Flow",
+    [
+      { id: "user", label: "User" },
+      { id: "api", label: "API" },
+      { id: "db", label: "DB" },
+    ],
+    [
+      { from: "api", to: "db", label: "query" },
+      { from: "user", to: "api", label: "request" },
+    ],
+  );
+  const messages = out.split("\n").filter((l) => l.includes("->>"));
+  assert.deepEqual(messages, ["    user->>api: request", "    api->>db: query"]);
+});
+
 test("sequence: caps participants, handles no edges, and sanitizes", () => {
   const nodes = Array.from({ length: 14 }, (_, i) => ({ id: `n-${i}`, label: `N${i}` }));
   const chain = nodes.slice(1).map((n, i) => ({ from: `n-${i}`, to: n.id }));
@@ -180,6 +197,37 @@ test("sync: a shape duplicated in draw.io becomes a new node and keeps the origi
   // The copy listed before the original still maps to the new id on the next save.
   const again = diffEditorCells(result.diagram, [copy, ...cells], { registry, cellIds: result.cellIds });
   assert.equal(again.structural, false, again.summary.join("\n"));
+});
+
+test("sync: a duplicated container becomes a new group instead of merging into the original", () => {
+  const cells = parseCells(generateDrawioXml(base, { registry }));
+  const group = cells.find((c) => c.attrs?.groupId === "vnet");
+  const copy = { ...group, id: "dup-group", attrs: { ...group.attrs }, y: group.y + 400 };
+  const user = cells.find((c) => c.attrs?.nodeId === "user");
+  user.parent = copy.id;
+  user.x = 10;
+  user.y = 40;
+  const result = diffEditorCells(base, [...cells, copy], { registry });
+  const groups = result.diagram.groups ?? [];
+  assert.deepEqual(
+    groups.map((g) => [g.id, g.children]),
+    [
+      ["vnet", ["api", "db"]],
+      ["app-vnet", ["user"]],
+    ],
+  );
+  assert.equal(groups[1].type, "vnet");
+  assert.deepEqual(result.cellIds["dup-group"], { kind: "group", id: "app-vnet" });
+});
+
+test("sync: a draw.io library image without a pack icon is kept as iconUrl", () => {
+  const cells = parseCells(generateDrawioXml(base, { registry }));
+  const url = "img/lib/mscae/Some_Unknown_Thing.svg";
+  cells.push({ id: "lib-1", vertex: true, parent: "1", label: "Thing", style: `image;html=1;image=${url};`, x: 700, y: 300, width: 50, height: 50 });
+  cells.push({ id: "bad-1", vertex: true, parent: "1", label: "Bad", style: "image;html=1;image=https://evil.example.com/x.svg;", x: 900, y: 300, width: 50, height: 50 });
+  const result = diffEditorCells(base, cells, { registry });
+  assert.equal(result.diagram.nodes.find((n) => n.id === "thing")?.iconUrl, url);
+  assert.equal(result.diagram.nodes.find((n) => n.id === "bad")?.iconUrl, undefined);
 });
 
 test("sync: labels with HTML-special characters round-trip unchanged", () => {

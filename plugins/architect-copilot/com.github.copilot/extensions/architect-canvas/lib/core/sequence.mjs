@@ -54,6 +54,8 @@ export function generateMermaidSequence(title, nodes, connections) {
 
   /** @type {string[]} */
   let participantIds;
+  /** @type {Map<string, number>} Flow depth of each node from the entry points. */
+  const depth = new Map();
   if (edges.length > 0) {
     const connected = new Set();
     /** @type {Map<string, string[]>} */
@@ -68,8 +70,7 @@ export function generateMermaidSequence(title, nodes, connections) {
     }
     let entryPoints = [...connected].filter((n) => !hasIncoming.has(n));
     if (entryPoints.length === 0) entryPoints = [...nodeById.keys()].filter((id) => connected.has(id));
-    /** @type {Map<string, number>} */
-    const depth = new Map(entryPoints.map((ep) => [ep, 0]));
+    for (const ep of entryPoints) depth.set(ep, 0);
     const visited = new Set(entryPoints);
     const queue = [...entryPoints];
     while (queue.length > 0) {
@@ -119,7 +120,18 @@ export function generateMermaidSequence(title, nodes, connections) {
     if (participantIds.length === 0) lines.push("    participant system as System", "    Note over system: No connections provided");
     else lines.push(`    Note over ${aliasMap.get(participantIds[0]) ?? "system"}: No connections provided`);
   } else {
-    for (const [src, dst, msg] of filtered) lines.push(`    ${aliasMap.get(src)}->>${aliasMap.get(dst)}: ${msg || "request"}`);
+    // Messages follow the flow from the entry points: by source depth, then destination depth,
+    // then the original connection order.
+    const ordered = filtered
+      .map((edge, index) => ({ edge, index }))
+      .sort(
+        (a, b) =>
+          (depth.get(a.edge[0]) ?? 0) - (depth.get(b.edge[0]) ?? 0) ||
+          (depth.get(a.edge[1]) ?? 0) - (depth.get(b.edge[1]) ?? 0) ||
+          a.index - b.index,
+      )
+      .map((x) => x.edge);
+    for (const [src, dst, msg] of ordered) lines.push(`    ${aliasMap.get(src)}->>${aliasMap.get(dst)}: ${msg || "request"}`);
   }
   lines.push("```");
   const result = lines.join("\n");

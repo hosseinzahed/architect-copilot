@@ -131,7 +131,8 @@ export function computeLayout(diagram, registry = {}) {
   for (const g of groups) for (const childId of g.children) if (nodeIds.has(childId)) n2g.set(childId, g.id);
   const gidOf = (/** @type {string} */ id) => n2g.get(id) ?? UNGROUPED;
 
-  // Step 1: layer assignment via longest-path BFS.
+  // Step 1: layer assignment via longest path. Cycles are broken first by dropping DFS back edges
+  // (starting from sources), so a cycle adds one layer per node instead of growing without bound.
   /** @type {Map<string, number>} */
   const layerMap = new Map();
   const inDegree = (/** @type {string} */ id) => inMap.get(id)?.length ?? 0;
@@ -140,19 +141,49 @@ export function computeLayout(diagram, registry = {}) {
     const minIn = Math.min(...nodes.map((n) => inDegree(n.id)));
     sources = nodes.filter((n) => inDegree(n.id) === minIn).map((n) => n.id);
   }
-  const queue = [...sources];
-  for (const s of sources) layerMap.set(s, 0);
-  let iterations = 0;
-  const maxIterations = nodes.length * nodes.length + nodes.length;
-  while (queue.length > 0 && iterations < maxIterations) {
-    iterations++;
-    const nid = /** @type {string} */ (queue.shift());
-    const curLayer = layerMap.get(nid) ?? 0;
-    for (const target of outMap.get(nid) ?? []) {
-      const newLayer = curLayer + 1;
-      if (!layerMap.has(target) || newLayer > (layerMap.get(target) ?? 0)) {
-        layerMap.set(target, newLayer);
-        queue.push(target);
+  /** @type {Map<string, string[]>} */
+  const dagOut = new Map(nodes.map((n) => [n.id, []]));
+  {
+    /** @type {Map<string, number>} 1 = on the DFS stack, 2 = finished */
+    const color = new Map();
+    for (const root of [...sources, ...nodes.map((n) => n.id)]) {
+      if (color.has(root)) continue;
+      color.set(root, 1);
+      /** @type {Array<[string, number]>} */
+      const stack = [[root, 0]];
+      while (stack.length > 0) {
+        const top = stack[stack.length - 1];
+        const outs = outMap.get(top[0]) ?? [];
+        if (top[1] >= outs.length) {
+          color.set(top[0], 2);
+          stack.pop();
+          continue;
+        }
+        const target = outs[top[1]++];
+        const state = color.get(target);
+        if (state === 1) continue; // back edge: closes a cycle
+        dagOut.get(top[0])?.push(target);
+        if (state === undefined) {
+          color.set(target, 1);
+          stack.push([target, 0]);
+        }
+      }
+    }
+  }
+  {
+    /** @type {Map<string, number>} */
+    const pending = new Map(nodes.map((n) => [n.id, 0]));
+    for (const targets of dagOut.values()) for (const t of targets) pending.set(t, (pending.get(t) ?? 0) + 1);
+    const queue = nodes.filter((n) => pending.get(n.id) === 0).map((n) => n.id);
+    for (const id of queue) layerMap.set(id, 0);
+    for (let i = 0; i < queue.length; i++) {
+      const nid = queue[i];
+      const next = (layerMap.get(nid) ?? 0) + 1;
+      for (const target of dagOut.get(nid) ?? []) {
+        if (next > (layerMap.get(target) ?? 0)) layerMap.set(target, next);
+        const left = (pending.get(target) ?? 0) - 1;
+        pending.set(target, left);
+        if (left === 0) queue.push(target);
       }
     }
   }
@@ -333,19 +364,31 @@ export function computeLayout(diagram, registry = {}) {
     }
   }
 
-  // Keep every icon clear of the label footprint of the node above it.
+  // Keep every icon clear of the label footprint of the node above it. Preserved (user or
+  // previous) positions move only when an icon actually overlaps a label (stale coordinates);
+  // tighter but valid spacing is kept. Newly placed nodes get the full spacing.
   {
-    const ordered = nodes
-      .map((n) => absPos.get(n.id))
-      .filter((p) => p != null)
-      .sort((a, b) => a.y - b.y || a.x - b.x);
+    const byY = (/** @type {Point} */ a, /** @type {Point} */ b) => a.y - b.y || a.x - b.x;
+    const pointsOf = (/** @type {boolean} */ fixed) =>
+      nodes
+        .filter((n) => fixedNodeIds.has(n.id) === fixed)
+        .map((n) => absPos.get(n.id))
+        .filter((p) => p != null)
+        .sort(byY);
+    const spacing = NODE_FOOTPRINT_H + V_GAP;
     /** @type {Point[]} */
     const placed = [];
-    for (const pos of ordered) {
+    for (const pos of pointsOf(true)) {
       for (const existing of placed) {
-        if (!horizontallyOverlaps(pos, existing)) continue;
-        const requiredY = existing.y + NODE_FOOTPRINT_H + V_GAP;
-        if (pos.y < requiredY) pos.y = requiredY;
+        if (horizontallyOverlaps(pos, existing) && Math.abs(pos.y - existing.y) < NODE_FOOTPRINT_H) pos.y = existing.y + spacing;
+      }
+      placed.push(pos);
+    }
+    for (const pos of pointsOf(false)) {
+      for (let guard = 0; guard <= placed.length; guard++) {
+        const blocker = placed.find((p) => horizontallyOverlaps(pos, p) && pos.y < p.y + spacing && pos.y + spacing > p.y);
+        if (!blocker) break;
+        pos.y = blocker.y + spacing;
       }
       placed.push(pos);
     }

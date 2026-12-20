@@ -31,6 +31,7 @@ import { makeUniqueId, slugify, str } from "./util.mjs";
  * @property {(image: string) => ({ provider: string, iconId: string } | undefined)} [reverseIcon]
  * @property {(node: DiagramNode) => string | undefined} [inferTier]
  * @property {(group: { id: string, label: string }) => string | undefined} [inferGroupType]
+ * @property {(url: string) => boolean} [isAllowedLibraryUrl]
  *
  * @typedef {Object} SyncChanges
  * @property {string[]} added
@@ -125,7 +126,14 @@ export function diffEditorCells(diagram, cells, options = {}) {
     Boolean(c.vertex && (c.attrs?.groupId || cellIds[c.id]?.kind === "group" || (!c.attrs?.nodeId && parseStyle(c.style).container === "1")));
   const isEdgeLabel = (/** @type {EditorCell} */ c) => Boolean(c.vertex && c.parent && byId.get(c.parent)?.edge);
 
-  // Groups (a sparse group may be drawn as several cells sharing one groupId).
+  // Groups (a sparse group may be drawn as several cells sharing one groupId). draw.io also copies
+  // groupId when a container is duplicated, so only remembered cells and the generated segment
+  // cells (ids from cellId("group", "<groupId>__<k>")) belong to the group; a copy is a new group.
+  /** @param {EditorCell} cell @param {string} gid */
+  const isGeneratedSegment = (cell, gid) => {
+    const match = /__(\d+)-[0-9a-z]+$/.exec(cell.id);
+    return Boolean(match && cell.id === cellId("group", `${gid}__${match[1]}`));
+  };
   const usedGroupIds = new Set((diagram.groups ?? []).map((g) => g.id));
   /** @type {Map<string, string>} cell id → group id */
   const groupOfCell = new Map();
@@ -133,7 +141,9 @@ export function diffEditorCells(diagram, cells, options = {}) {
   const groupInfo = new Map();
   for (const cell of cells) {
     if (!isGroupCell(cell)) continue;
-    let gid = cell.attrs?.groupId || cellIds[cell.id]?.id;
+    const remembered = cellIds[cell.id]?.kind === "group" ? cellIds[cell.id].id : undefined;
+    const attrGroup = cell.attrs?.groupId;
+    let gid = remembered ?? (attrGroup && isGeneratedSegment(cell, attrGroup) ? attrGroup : undefined);
     const label = labelText(cell.label ?? cell.attrs?.label);
     let isNew = false;
     if (!gid) {
@@ -199,6 +209,9 @@ export function diffEditorCells(diagram, cells, options = {}) {
       if (icon) {
         node.provider = icon.provider;
         node.iconId = icon.iconId;
+      } else if (image && registry.isAllowedLibraryUrl?.(image)) {
+        // A draw.io library image with no pack icon (for example from another platform): keep it.
+        node.iconUrl = image;
       } else if (cell.attrs?.iconId) {
         node.iconId = cell.attrs.iconId;
         if (cell.attrs.provider) node.provider = cell.attrs.provider;

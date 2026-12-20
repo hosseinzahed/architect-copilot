@@ -301,6 +301,39 @@ test("long chains wrap into rows", () => {
   assert.ok(ys.size > 1);
 });
 
+test("directed cycles get one layer per node, not one per relaxation", () => {
+  const nodes = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, label: `C${i}`, tier: "compute" }));
+  const connections = nodes.map((n, i) => ({ from: n.id, to: nodes[(i + 1) % nodes.length].id }));
+  const layout = computeLayout({ title: "", nodes, connections }, registry);
+  assert.ok(layout.layerArrays.length <= nodes.length, `${layout.layerArrays.length} layers`);
+  assert.ok(layout.layerArrays.every((layer) => layer.length > 0), "no empty layers");
+  const withEntry = computeLayout({ title: "", nodes: [{ id: "u", label: "U", tier: "client" }, ...nodes], connections: [{ from: "u", to: "c3" }, ...connections] }, registry);
+  assert.equal(withEntry.layers.u, 0);
+  assert.equal(withEntry.layers.c3, 1);
+  assert.ok(withEntry.layerArrays.length <= nodes.length + 1);
+});
+
+test("preserved positions that don't overlap are kept exactly", () => {
+  const data = {
+    title: "",
+    nodes: [
+      { id: "a", label: "A", tier: "compute" },
+      { id: "b", label: "B", tier: "compute" },
+      { id: "c", label: "C", tier: "compute" },
+    ],
+    connections: [{ from: "a", to: "c" }],
+    layout: { nodes: { a: { x: 40, y: 40 }, b: { x: 40, y: 130 } } },
+  };
+  const layout = computeLayout(data, registry);
+  assert.deepEqual(layout.absPositions.a, { x: 40, y: 40 });
+  assert.deepEqual(layout.absPositions.b, { x: 40, y: 130 });
+  const c = layout.absPositions.c;
+  for (const fixed of [layout.absPositions.a, layout.absPositions.b]) {
+    const overlap = c.x < fixed.x + 140 && c.x + 140 > fixed.x && c.y < fixed.y + 74 && c.y + 74 > fixed.y;
+    assert.ok(!overlap, "the new node is placed clear of preserved nodes");
+  }
+});
+
 test("mxfile wrapper and share URL round-trip", () => {
   const xml = toMxFile(render({ title: "T", nodes: [{ id: "a", label: "A", tier: "compute" }], connections: [] }), "T");
   assert.match(xml, /^<mxfile host="architect-copilot"[^>]*><diagram id="architecture" name="T"><mxGraphModel/);
