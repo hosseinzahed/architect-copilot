@@ -4,6 +4,7 @@
 // src/main/tools/architectureValidation.ts; the pillar model generalizes archiverge's evaluateWaf
 // (architectureAssessment.ts). The core reasons only about capabilities and the registry; provider
 // packs contribute platform rules (validate) and framework pillar checks (pillarChecks).
+import { exposedDataStores } from "./capabilities.mjs";
 import { VALID_TIERS, TIERS } from "./model.mjs";
 import { isObject, normalizeText, str } from "./util.mjs";
 
@@ -74,6 +75,24 @@ function finding(status, category, message, recommendation, extra = {}) {
  */
 function capabilitiesOf(registry, node) {
   return registry?.capabilitiesOf(node) ?? new Set();
+}
+
+/**
+ * Drop malformed nodes, connections and groups (already reported by the schema checks) so pack
+ * rules and pillar checks can traverse the diagram safely.
+ * @param {Record<string, any>} diagram
+ * @returns {Diagram}
+ */
+function sanitizeDiagram(diagram) {
+  const nodes = (Array.isArray(diagram.nodes) ? diagram.nodes : []).filter((n) => isObject(n) && str(n.id));
+  const ids = new Set(nodes.map((n) => str(n.id)));
+  const connections = (Array.isArray(diagram.connections) ? diagram.connections : []).filter(
+    (c) => isObject(c) && ids.has(str(c.from)) && ids.has(str(c.to)),
+  );
+  const groups = (Array.isArray(diagram.groups) ? diagram.groups : [])
+    .filter((g) => isObject(g) && Array.isArray(g.children))
+    .map((g) => ({ ...g, id: str(g.id), label: str(g.label), children: g.children.filter((/** @type {unknown} */ c) => typeof c === "string") }));
+  return /** @type {Diagram} */ ({ ...diagram, nodes, connections, groups });
 }
 
 /**
@@ -164,7 +183,7 @@ export function validateArchitecture(diagram, options = {}) {
   validatePolicies(validNodes, policies, findings);
 
   if (registry) {
-    const typed = /** @type {Diagram} */ (diagram);
+    const typed = sanitizeDiagram(diagram);
     for (const pack of registry.activePacks(typed, platforms)) {
       for (const f of pack.validate?.(typed, { registry, policies, platforms }) ?? []) findings.push(f);
     }
@@ -380,7 +399,19 @@ export function genericPillarChecks(diagram, registry) {
   add("gen-sec-identity", "security", "Users authenticate with an identity provider", withCap("identity"), [], "Add an identity provider.");
   add("gen-sec-secrets", "security", "Secrets are kept in a managed store", withCap("secrets"), [], "Add a secrets manager or vault.");
   if (nodes.some((n) => tier(n) === "client")) add("gen-sec-edge", "security", "Public ingress is protected", withCap("ingress-protection"), withCap("entry-point"), "Add a WAF or firewall at the edge.");
-  if (data.length > 0) add("gen-sec-network", "security", "Data stores are on private networks", withCap("private-networking"), data, "Keep data stores off the public internet (private networking).");
+  if (data.length > 0) {
+    const dataNodes = nodes.filter((n) => data.includes(n.id));
+    const exposed = exposedDataStores(diagram, dataNodes, (id) => caps.get(id), (g) => registry?.isNetworkGroup(g) ?? false).map((n) => n.id);
+    checks.push({
+      id: "gen-sec-network",
+      pillar: "security",
+      title: "Data stores are on private networks",
+      satisfied: exposed.length === 0,
+      nodes: exposed.length > 0 ? exposed : data,
+      recommendation: "Keep data stores off the public internet: disable public access or reach them over private networking (private endpoint, VPC, VNet).",
+      source: "generic",
+    });
+  }
   if (compute.length > 0) add("gen-cost-elastic", "cost", "Compute scales with demand", [...withCap("serverless"), ...withCap("autoscale")], compute, "Prefer serverless or autoscaling compute.");
   add("gen-cost-visibility", "cost", "Budgets and cost alerts exist", withCap("cost-management"), [], "Set budgets and cost alerts.");
   add("gen-ops-monitoring", "operations", "Telemetry is collected centrally", withCap("observability"), [], "Add monitoring, logging and tracing.");
@@ -417,6 +448,7 @@ export function assessArchitecture(diagram, options = {}) {
   /** @type {string[]} */
   const packIds = [];
   if (diagram && Array.isArray(diagram.nodes) && diagram.nodes.length > 0) {
+    diagram = sanitizeDiagram(diagram);
     const packs = registry ? registry.activePacks(diagram, platforms) : [];
     for (const pack of packs) {
       packIds.push(pack.id);

@@ -122,13 +122,22 @@ test("assess: improving the design raises pillar scores", () => {
   const improved = {
     ...webApp,
     nodes: [
-      ...webApp.nodes.map((n) => (n.id === "db" ? { ...n, properties: { zones: "1,2,3", sku: "GP_Gen5_4" } } : n.id === "api" ? { ...n, properties: { sku: "P1v3", zones: "3" } } : n)),
+      ...webApp.nodes.map((n) =>
+        n.id === "db"
+          ? { ...n, properties: { zones: "1,2,3", sku: "GP_Gen5_4" } }
+          : n.id === "api"
+            ? { ...n, properties: { sku: "P1v3", zones: "3" } }
+            : n.id === "fd"
+              ? { ...n, properties: { sku: "Premium_AzureFrontDoor", waf: "Prevention" } }
+              : n,
+      ),
       { id: "entra", label: "Entra ID", service: "Microsoft Entra ID", iconId: "entra-id", tier: "security" },
       { id: "mi", label: "Managed Identity", service: "Azure Managed Identity", iconId: "managed-identity", tier: "security" },
       { id: "pe", label: "Private Endpoint", service: "Azure Private Endpoint", iconId: "private-endpoint", tier: "edge" },
       { id: "def", label: "Defender", service: "Microsoft Defender for Cloud", iconId: "defender-for-cloud", tier: "security" },
       { id: "gh", label: "GitHub", service: "GitHub", tier: "devops" },
     ],
+    connections: [...webApp.connections, { from: "api", to: "mi" }, { from: "pe", to: "db" }],
   };
   const after = assessArchitecture(improved, { registry });
   const score = (/** @type {any} */ r, /** @type {string} */ id) => r.pillars[0].pillars.find((/** @type {any} */ p) => p.id === id).score;
@@ -138,12 +147,60 @@ test("assess: improving the design raises pillar scores", () => {
   assert.equal(byId(after.findings, "caf-automation").status, "pass");
 });
 
+test("assess: Azure controls are evaluated per node with explicit values", () => {
+  /** @param {any} diagram */
+  const check = (diagram, /** @type {string} */ id) => byId(assessArchitecture(diagram, { registry }).findings, id);
+  const vm = { id: "vm", label: "Worker", service: "Azure Virtual Machines", tier: "compute" };
+  const sql = { id: "db", label: "DB", service: "Azure SQL Database", tier: "data" };
+  const base = { title: "t", nodes: [vm, sql], connections: [{ from: "vm", to: "db" }] };
+  // Negative values don't count as declared controls.
+  assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { backup: "disabled", zoneRedundant: "false" } }] }, "waf-rel-backup").status, "warn");
+  assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { zoneRedundant: "false" } }] }, "waf-rel-redundancy").status, "warn");
+  assert.equal(check({ ...base, nodes: [{ ...vm, properties: { identity: "none" } }, sql] }, "waf-sec-workload-identity").status, "warn");
+  assert.equal(check({ ...base, nodes: [{ ...vm, properties: { identity: "SystemAssigned" } }, sql] }, "waf-sec-workload-identity").status, "pass");
+  // A disconnected managed identity doesn't cover the workload; a connected one does.
+  const mi = { id: "mi", label: "MI", service: "Azure Managed Identity", tier: "security" };
+  assert.equal(check({ ...base, nodes: [vm, sql, mi] }, "waf-sec-workload-identity").status, "warn");
+  assert.equal(check({ ...base, nodes: [vm, sql, mi], connections: [...base.connections, { from: "vm", to: "mi" }] }, "waf-sec-workload-identity").status, "pass");
+  // An unrelated private endpoint doesn't protect a store; its own endpoint or disabled access does.
+  const pe = { id: "pe", label: "PE", service: "Azure Private Endpoint", tier: "edge" };
+  const other = { id: "db2", label: "Public DB", service: "Azure Cosmos DB", tier: "data", properties: { publicNetworkAccess: "Enabled" } };
+  const net = check({ ...base, nodes: [vm, sql, other, pe], connections: [...base.connections, { from: "pe", to: "db" }] }, "waf-sec-network");
+  assert.equal(net.status, "warn");
+  assert.deepEqual(net.nodes, ["db2"]);
+  assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { publicNetworkAccess: "Disabled" } }] }, "waf-sec-network").status, "pass");
+  // Declared autoscale satisfies the performance check as well as the cost check.
+  assert.equal(check({ ...base, nodes: [{ ...vm, properties: { autoscale: "enabled" } }, sql] }, "waf-perf-scale").status, "pass");
+  assert.equal(check({ ...base, nodes: [{ ...vm, properties: { autoscale: "off" } }, sql] }, "waf-perf-scale").status, "warn");
+  // Only a WAF protects public ingress; a network firewall does not.
+  const client = { id: "c", label: "Browser", tier: "client" };
+  const fd = { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" };
+  const fw = { id: "fw", label: "Firewall", service: "Azure Firewall", tier: "security" };
+  const edge = { title: "t", nodes: [client, fd, fw, vm], connections: [{ from: "c", to: "fd" }, { from: "fd", to: "vm" }] };
+  assert.equal(check(edge, "waf-sec-edge").status, "warn");
+  assert.equal(check({ ...edge, nodes: [client, { ...fd, properties: { waf: "Prevention" } }, fw, vm] }, "waf-sec-edge").status, "pass");
+  // Managed identity alone is not a user identity provider.
+  assert.equal(check({ ...base, nodes: [vm, sql, mi] }, "caf-identity").status, "warn");
+});
+
+test("assess: malformed entries are reported, not thrown, with a registry", () => {
+  const result = assessArchitecture(
+    /** @type {any} */ ({ title: "t", nodes: [null, { id: "a", label: "A", service: "Azure App Service", tier: "compute" }], connections: [null, { from: "a" }], groups: [null, { id: "g", label: "G", children: "a" }] }),
+    { registry },
+  );
+  assert.equal(result.status, "fail");
+  assert.ok(result.findings.some((/** @type {any} */ f) => f.id === "schema-node-0"));
+  assert.ok(validateArchitecture({ title: "t", nodes: [null] }, { registry }).findings.some((/** @type {any} */ f) => f.id === "schema-node-0"));
+});
+
 test("assess: CAF naming checks use resource abbreviations", () => {
   assert.equal(cafNameProblem("app-service", "app-orders-prod-001"), null);
   assert.match(String(cafNameProblem("app-service", "orders-web")), /'app-' prefix/);
   assert.equal(cafNameProblem("storage-account", "stordersprod001"), null);
   assert.match(String(cafNameProblem("storage-account", "st-orders")), /no hyphens/);
   assert.equal(cafNameProblem("key-vault", "kv-orders-prod"), null);
+  assert.equal(cafNameProblem("data-lake", "stlakeprod001"), null, "ADLS Gen2 is a storage account");
+  assert.match(String(cafNameProblem("data-lake", "dls-lake")), /no hyphens/);
   const result = assessArchitecture(
     { title: "n", nodes: [{ id: "a", label: "A", service: "Azure App Service", iconId: "app-service", tier: "compute", properties: { name: "orders" } }], connections: [] },
     { registry },
@@ -173,6 +230,11 @@ test("assess: platforms without a pack use the generic pillar model", () => {
   assert.ok(!result.findings.some((/** @type {any} */ f) => f.framework === "caf"));
   const cost = result.pillars[0].pillars.find((/** @type {any} */ p) => p.id === "cost");
   assert.ok(cost.checks.find((/** @type {any} */ c) => c.id === "gen-cost-elastic").satisfied, "Lambda counts as serverless");
+  const network = (/** @type {any} */ d) =>
+    assessArchitecture(d, { registry, platforms: ["aws"] }).pillars[0].pillars.find((/** @type {any} */ p) => p.id === "security").checks.find((/** @type {any} */ c) => c.id === "gen-sec-network");
+  const vpn = { id: "vpn", label: "Site-to-site VPN", tier: "edge" };
+  assert.ok(!network({ ...aws, nodes: [...aws.nodes, vpn] }).satisfied, "an unrelated VPN does not protect the table");
+  assert.ok(network({ ...aws, nodes: [...aws.nodes, vpn], connections: [...aws.connections, { from: "vpn", to: "db" }] }).satisfied);
 });
 
 test("assess: the core runs with only the generic pack loaded", () => {

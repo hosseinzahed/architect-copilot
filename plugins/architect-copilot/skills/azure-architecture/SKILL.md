@@ -46,7 +46,8 @@ Groups are one level deep in v1; pick the boundary that matters most (usually `v
   `properties.sku`; budgets in Cost Management.
 
 Record these decisions in node `properties` (`sku`, `zones`, `redundancy`, `identity`,
-`publicNetworkAccess`, `name`, `region`) so the assessment can see them.
+`publicNetworkAccess`, `waf`, `name`, `region`) so the assessment can see them. Front Door and
+Application Gateway count as WAF protection only with `waf` (or `wafPolicy`) or a WAF SKU.
 
 ## Naming
 

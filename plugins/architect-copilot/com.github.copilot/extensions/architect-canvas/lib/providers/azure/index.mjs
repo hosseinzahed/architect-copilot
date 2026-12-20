@@ -49,7 +49,7 @@ export const azurePack = {
     { type: "subscription", label: "Subscription", keywords: ["subscription", "sub"], fill: "#fef9e7", stroke: "#b9a44c" },
     { type: "landing-zone", label: "Landing zone", keywords: ["landing zone", "alz"], fill: "#e8f4fd", stroke: "#4a90c2" },
     { type: "resource-group", label: "Resource group", keywords: ["resource group", "rg"], fill: "#eef3fb", stroke: "#7a9cc6" },
-    { type: "vnet", label: "Virtual network", network: true, keywords: ["vnet", "virtual network", "hub", "spoke"], fill: "#e7f3e1", stroke: "#5c9e3f" },
+    { type: "vnet", label: "Virtual network", network: true, keywords: ["vnet", "virtual network", "hub network", "spoke network"], fill: "#e7f3e1", stroke: "#5c9e3f" },
     { type: "subnet", label: "Subnet", network: true, keywords: ["subnet", "snet"], fill: "#f0f7ec", stroke: "#82b366" },
   ],
   frameworks: [

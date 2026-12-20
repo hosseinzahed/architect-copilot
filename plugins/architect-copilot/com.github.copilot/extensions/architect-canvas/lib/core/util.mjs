@@ -107,3 +107,15 @@ export function normalizeText(value) {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+const NEGATIVE_VALUES = new Set(["", "false", "no", "none", "disabled", "disable", "off", "0", "n a", "na", "null", "not configured", "not enabled", "unset"]);
+
+/**
+ * True when a node property value declares a control as present (e.g. "enabled", "true",
+ * "zone-redundant"). Explicitly negative values such as "disabled", "none" or "false" are not.
+ * @param {unknown} value
+ */
+export function isAffirmative(value) {
+  if (value === undefined || value === null || value === false) return false;
+  return !NEGATIVE_VALUES.has(normalizeText(String(value)));
+}

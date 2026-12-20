@@ -2,7 +2,7 @@
 // Provider pack registry. The core engine never hard-codes platform vocabulary: it asks the
 // registry to resolve icons, service metadata, tiers and group semantics. A provider pack is a
 // plain descriptor object (see docs/provider-packs.md).
-import { normalizeText, str } from "../core/util.mjs";
+import { isAffirmative, normalizeText, str } from "../core/util.mjs";
 import { VALID_TIERS } from "../core/model.mjs";
 
 /**
@@ -83,6 +83,7 @@ import { VALID_TIERS } from "../core/model.mjs";
  * @property {(service: string) => boolean} [matchesService]
  * @property {Array<[string, string[]]>} [tierKeywords]
  * @property {Array<[string, string[]]>} [capabilityKeywords] Capability id → keywords matched against label/service.
+ * @property {Record<string, string[]>} [iconCapabilities] Icon id → capabilities an explicit icon implies.
  * @property {Array<{ keywords: string[], iconId: string }>} [keywordIcons]
  * @property {(diagram: import("../core/model.mjs").Diagram, ctx: RuleContext) => Finding[]} [validate]
  * @property {(diagram: import("../core/model.mjs").Diagram, ctx: RuleContext) => PillarCheck[]} [pillarChecks]
@@ -161,6 +162,10 @@ export function createRegistry(packs) {
         const key = `${pack.id}:${service.iconId}`;
         iconCapabilities.set(key, [...new Set([...(iconCapabilities.get(key) ?? []), ...service.capabilities])]);
       }
+    }
+    for (const [iconId, capabilities] of Object.entries(pack.iconCapabilities ?? {})) {
+      const key = `${pack.id}:${iconId}`;
+      iconCapabilities.set(key, [...new Set([...(iconCapabilities.get(key) ?? []), ...capabilities])]);
     }
     for (const groupType of pack.groupTypes) {
       if (!groupTypes.has(groupType.type)) groupTypes.set(groupType.type, groupType);
@@ -319,8 +324,9 @@ export function createRegistry(packs) {
   }
 
   /**
-   * Capabilities a node provides: from its service entry, from any service sharing its icon,
-   * and from pack capability keywords matched against its label and service.
+   * Capabilities a node provides: from its service entry, from its explicit icon, and (only when
+   * neither identifies a known component) from pack capability keywords matched against its label
+   * and service. Entry points that declare a WAF policy or WAF SKU also protect ingress.
    * @param {import("../core/model.mjs").DiagramNode} node
    * @returns {Set<string>}
    */
@@ -330,14 +336,41 @@ export function createRegistry(packs) {
     const svc = serviceOf(node);
     for (const cap of svc?.service.capabilities ?? []) caps.add(cap);
     const icon = findIcon(node.provider, node.iconId);
-    if (icon) for (const cap of iconCapabilities.get(`${icon.pack.id}:${icon.icon.id}`) ?? []) caps.add(cap);
-    const text = ` ${normalizeText(`${node.label ?? ""} ${node.service ?? ""}`)} `;
-    for (const pack of packs) {
-      for (const [cap, keywords] of pack.capabilityKeywords ?? []) {
-        if (!caps.has(cap) && keywords.some((kw) => text.includes(` ${kw} `))) caps.add(cap);
+    const iconCaps = icon ? iconCapabilities.get(`${icon.pack.id}:${icon.icon.id}`) : undefined;
+    for (const cap of iconCaps ?? []) caps.add(cap);
+    if (!svc && !iconCaps) {
+      const text = ` ${normalizeText(`${node.label ?? ""} ${node.service ?? ""}`)} `;
+      for (const pack of packs) {
+        for (const [cap, keywords] of pack.capabilityKeywords ?? []) {
+          if (!caps.has(cap) && keywords.some((kw) => text.includes(` ${kw} `))) caps.add(cap);
+        }
       }
     }
+    const props = node.properties ?? {};
+    if (caps.has("entry-point") && (isAffirmative(props.waf) || isAffirmative(props.wafPolicy) || /waf/i.test(str(props.sku)))) {
+      caps.add("ingress-protection");
+      caps.add("web-application-firewall");
+    }
     return caps;
+  }
+
+  /**
+   * Platforms a node belongs to: its provider, the pack owning its icon, and the pack owning its
+   * service (so an Azure service drawn with a generic icon still activates the Azure pack).
+   * @param {import("../core/model.mjs").DiagramNode} node
+   * @returns {Set<string>}
+   */
+  function platformsOf(node) {
+    /** @type {Set<string>} */
+    const ids = new Set();
+    const provider = inferProvider(node);
+    if (provider) ids.add(provider);
+    const icon = findIcon(node.provider, node.iconId);
+    if (icon) ids.add(icon.pack.id);
+    const svc = findService(node.service);
+    if (svc) ids.add(svc.pack.id);
+    else if (node.service) for (const pack of packs) if (pack.matchesService?.(/** @type {string} */ (node.service))) ids.add(pack.id);
+    return ids;
   }
 
   /** @param {string | undefined} type */
@@ -378,8 +411,7 @@ export function createRegistry(packs) {
   function activePacks(diagram, platforms = []) {
     const ids = new Set(platforms.map((p) => String(p).toLowerCase()));
     for (const node of diagram?.nodes ?? []) {
-      const provider = node.provider ?? inferProvider(node);
-      if (provider) ids.add(provider);
+      if (node && typeof node === "object") for (const id of platformsOf(node)) ids.add(id);
     }
     return packs.filter((p) => p.id !== "generic" && ids.has(p.id));
   }
@@ -444,6 +476,7 @@ export function createRegistry(packs) {
     inferGroupType,
     isNetworkGroup,
     capabilitiesOf,
+    platformsOf,
     activePacks,
     serviceOf,
     searchIcons,

@@ -198,7 +198,7 @@ test("fix: routes a client through an edge service before the app", () => {
       title: "x",
       nodes: [
         { id: "user", label: "User", tier: "client" },
-        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge", properties: { waf: "Prevention" } },
         { id: "app", label: "Web App", service: "Azure App Service", tier: "compute" },
       ],
       connections: [{ from: "user", to: "app" }],
@@ -209,6 +209,19 @@ test("fix: routes a client through an edge service before the app", () => {
   assert.ok(conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "fd"));
   assert.ok(conns.some((/** @type {any} */ c) => c.from === "fd" && c.to === "app" && c.label === "Protected HTTPS"));
   assert.ok(!conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "app"));
+  const noWaf = fixDiagram(
+    {
+      title: "x",
+      nodes: [
+        { id: "user", label: "User", tier: "client" },
+        { id: "fd", label: "Front Door", service: "Azure Front Door", tier: "edge" },
+        { id: "app", label: "Web App", service: "Azure App Service", tier: "compute" },
+      ],
+      connections: [{ from: "user", to: "app" }],
+    },
+    { registry },
+  );
+  assert.ok(noWaf.data?.connections.some((/** @type {any} */ c) => c.from === "fd" && c.to === "app" && c.label === "HTTPS"), "no WAF policy, no protected label");
 });
 
 test("fix: does not route clients through non-entry edge services", () => {

@@ -2,6 +2,7 @@
 // Provider-neutral capability vocabulary. Provider packs map their services (and generic keywords)
 // onto these capabilities; the core baseline checks and generic pillar checks only reason about
 // capabilities, never about product names.
+import { isAffirmative, normalizeText } from "./util.mjs";
 
 /** @type {Record<string, string>} */
 export const CAPABILITIES = {
@@ -12,6 +13,7 @@ export const CAPABILITIES = {
   backup: "Backup or point-in-time restore",
   "disaster-recovery": "Cross-region replication or site recovery",
   "ingress-protection": "Web application firewall, network firewall or DDoS protection",
+  "web-application-firewall": "Web application firewall (WAF policy) inspecting HTTP traffic",
   "entry-point": "Public request entry point (gateway, load balancer, CDN, API gateway)",
   "load-balancing": "Load balancing or traffic distribution",
   caching: "Caching or content delivery",
@@ -27,3 +29,42 @@ export const CAPABILITIES = {
 };
 
 export const CAPABILITY_IDS = new Set(Object.keys(CAPABILITIES));
+
+const PRIVATE_ACCESS_VALUES = new Set(["private", "private only", "private endpoint only", "securedbyperimeter", "secured by perimeter"]);
+
+/**
+ * Explicit public network access setting of a node: "disabled", "enabled" or undefined.
+ * @param {{ properties?: Record<string, string> }} node
+ */
+export function publicNetworkAccess(node) {
+  const value = node.properties?.publicNetworkAccess;
+  if (value === undefined || String(value).trim() === "") return undefined;
+  return isAffirmative(value) && !PRIVATE_ACCESS_VALUES.has(normalizeText(String(value))) ? "enabled" : "disabled";
+}
+
+/**
+ * Data stores not protected by private networking, evaluated per store. A store is protected when
+ * its public network access is disabled, or when it does not explicitly enable public access and
+ * either sits in a network group or is connected to a private-networking component (for example
+ * its private endpoint). An unrelated VPN or private endpoint elsewhere is not evidence.
+ * @template {{ id: string, properties?: Record<string, string> }} N
+ * @param {{ connections?: Array<{ from: string, to: string }>, groups?: Array<{ id: string, label: string, type?: string, children: string[] }> }} diagram
+ * @param {N[]} dataStores
+ * @param {(id: string) => Set<string> | undefined} capsOf
+ * @param {(group: { id: string, label: string, type?: string }) => boolean} isNetworkGroup
+ * @returns {N[]}
+ */
+export function exposedDataStores(diagram, dataStores, capsOf, isNetworkGroup) {
+  const inNetwork = new Set((diagram.groups ?? []).filter((g) => isNetworkGroup(g)).flatMap((g) => g.children));
+  /** @param {string} id */
+  const privatelyConnected = (id) =>
+    (diagram.connections ?? []).some(
+      (c) => (c.from === id && capsOf(c.to)?.has("private-networking")) || (c.to === id && capsOf(c.from)?.has("private-networking")),
+    );
+  return dataStores.filter((n) => {
+    const access = publicNetworkAccess(n);
+    if (access === "disabled") return false;
+    if (access === "enabled") return true;
+    return !inNetwork.has(n.id) && !privatelyConnected(n.id);
+  });
+}

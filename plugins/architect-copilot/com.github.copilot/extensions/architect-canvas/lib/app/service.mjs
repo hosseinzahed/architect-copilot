@@ -367,7 +367,7 @@ export function createDesignService(store, registry) {
         })),
         tiers: TIERS,
         capabilities: CAPABILITIES,
-        nodeProperties: ["name", "sku", "region", "zones", "redundancy", "identity", "publicNetworkAccess", "autoscale", "backup", "notes"],
+        nodeProperties: ["name", "sku", "region", "zones", "redundancy", "identity", "publicNetworkAccess", "waf", "autoscale", "backup", "notes"],
       };
     },
 
