@@ -17,8 +17,8 @@
     "sync:icons:azure": "node scripts/sync-azure-icons.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@types/node": "^26.6.12",
     "playwright-core": "1.66.1",
-    "typescript": "^5.7.0"
+    "typescript": "^7.0.2"
   }
 }
