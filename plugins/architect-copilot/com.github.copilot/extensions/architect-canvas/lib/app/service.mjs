@@ -686,6 +686,31 @@ export function createDesignService(store, registry) {
       return { format, file: store.relative(file), bytes: content.length };
     },
 
+    /**
+     * The diagram the canvas shows: one version's XML with that version number. Serialized with
+     * the mutations, so the model and architecture.drawio are read as a coherent pair.
+     * @param {string} slug
+     * @param {{ version?: number, highlight?: string[] }} [options]
+     * @returns {Promise<{ version: number | null, current?: boolean, highlighted?: boolean, xml: string | null }>}
+     */
+    async diagramView(slug, options = {}) {
+      assertSlug(slug);
+      const model = await store.readModel(slug);
+      if (!model) return { version: null, xml: null };
+      const requested = options.version ?? model.version;
+      if (requested !== model.version) {
+        const snapshot = await store.readVersion(slug, requested);
+        if (!snapshot) throw new ServiceError(`Version ${requested} is not available`);
+        return { version: requested, current: false, xml: snapshot.xml ?? renderXml(snapshot.diagram) };
+      }
+      if (!model.diagram) return { version: model.version, current: true, xml: null };
+      if (options.highlight?.length) {
+        return { version: model.version, current: true, highlighted: true, xml: renderXml(model.diagram, { highlight: options.highlight }) };
+      }
+      const xml = (await store.readArtifact(slug, ARTIFACTS.drawio)) ?? renderXml(model.diagram);
+      return { version: model.version, current: true, xml };
+    },
+
     /** @param {string} slug */
     async shareUrl(slug) {
       const model = await load(slug);
@@ -732,7 +757,7 @@ export function createDesignService(store, registry) {
     return run;
   }
   const mutable = /** @type {Record<string, (...args: any[]) => Promise<unknown>>} */ (/** @type {unknown} */ (service));
-  for (const name of ["renderDiagram", "patchDiagram", "fixDiagram", "assess", "sequence", "applyUserEdit", "restoreVersion", "askQuestions", "answerQuestions", "reopenQuestions", "approve", "writeExport"]) {
+  for (const name of ["renderDiagram", "patchDiagram", "fixDiagram", "assess", "sequence", "applyUserEdit", "restoreVersion", "askQuestions", "answerQuestions", "reopenQuestions", "approve", "writeExport", "diagramView"]) {
     const operation = mutable[name];
     mutable[name] = (slug, ...rest) => serialized(`design:${slug}`, () => operation(slug, ...rest));
   }

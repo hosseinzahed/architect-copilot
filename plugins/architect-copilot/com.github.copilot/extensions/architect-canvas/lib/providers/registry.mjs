@@ -347,8 +347,11 @@ export function createRegistry(packs) {
       }
     }
     const props = node.properties ?? {};
-    const wafDisabled = [props.waf, props.wafPolicy].some((value) => ["disabled", "disable", "false", "no", "off", "0"].includes(normalizeText(str(value))));
-    if (caps.has("entry-point") && !wafDisabled && (isAffirmative(props.waf) || isAffirmative(props.wafPolicy) || /waf/i.test(str(props.sku)))) {
+    // An explicit waf/wafPolicy setting decides (negative values such as "none" or "disabled" mean no
+    // WAF); the SKU only counts when neither is set.
+    const declared = [props.waf, props.wafPolicy].filter((value) => str(value) !== "");
+    const wafEnabled = declared.length > 0 ? declared.some((value) => isAffirmative(value)) : /waf/i.test(str(props.sku));
+    if (caps.has("entry-point") && wafEnabled) {
       caps.add("ingress-protection");
       caps.add("web-application-firewall");
     }

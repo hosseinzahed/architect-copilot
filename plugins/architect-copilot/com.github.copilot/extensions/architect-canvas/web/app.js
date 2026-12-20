@@ -1351,13 +1351,16 @@
     $("btn-approve").addEventListener("click", () =>
       run(async () => {
         if (editor.viewingVersion != null) throw new Error("You are viewing an older version. Go back to the current version to approve it.");
+        // Approve the design selected when the button was pressed, never one selected meanwhile.
+        const slug = ui.slug;
         await settleEdits();
-        if (ui.tab === "diagram" && !editorShows(() => editor.loadedSlug === ui.slug)) {
+        if (ui.slug !== slug) throw new Error("The selected design changed before approval. Nothing was approved.");
+        if (ui.tab === "diagram" && !editorShows(() => editor.loadedSlug === slug)) {
           throw new Error("Wait for the current diagram to finish loading before approving.");
         }
-        const shown = editor.loadedSlug === ui.slug && editor.loadedVersion != null && !editor.readOnly;
+        const shown = editor.loadedSlug === slug && editor.loadedVersion != null && !editor.readOnly;
         // Approve exactly the version the user looked at; the extension rejects it if it moved on.
-        await action("approve", { version: shown ? editor.loadedVersion : ui.state?.design?.version });
+        await action("approve", { slug, version: shown ? editor.loadedVersion : ui.state?.design?.version });
       }, "Approved. The agent was notified."),
     );
     $("btn-publish").addEventListener("click", () => {

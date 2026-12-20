@@ -371,23 +371,12 @@ export class CanvasInstance {
 
   /** @param {string | null} versionParam */
   async diagram(versionParam) {
-    // Snapshot the view so the XML, version and highlight all belong to the same design.
+    // Snapshot the view so the XML, version and highlight all belong to the same design; the
+    // service reads the model and the XML in one serialized step, so no commit can come between.
     const { slug, highlight } = this;
     if (!slug) return { slug: null, version: null, xml: null };
-    const model = await this.service.store.readModel(slug);
-    if (!model) return { slug, version: null, xml: null };
-    const requested = versionParam ? Number(versionParam) : model.version;
-    if (requested !== model.version) {
-      const snapshot = await this.service.store.readVersion(slug, requested);
-      if (!snapshot) throw new ServiceError(`Version ${requested} is not available`);
-      return { slug, version: requested, current: false, xml: snapshot.xml ?? this.service.renderXml(snapshot.diagram) };
-    }
-    if (!model.diagram) return { slug, version: model.version, current: true, xml: null };
-    if (highlight?.nodeIds.length) {
-      return { slug, version: model.version, current: true, highlighted: true, xml: this.service.renderXml(model.diagram, { highlight: highlight.nodeIds }) };
-    }
-    const xml = (await this.service.store.readArtifact(slug, ARTIFACTS.drawio)) ?? this.service.renderXml(model.diagram);
-    return { slug, version: model.version, current: true, xml };
+    const view = await this.service.diagramView(slug, { version: versionParam ? Number(versionParam) : undefined, highlight: highlight?.nodeIds });
+    return { slug, ...view };
   }
 
   /**

@@ -531,6 +531,14 @@ test("canvas server: consistent snapshots, highlights across designs, undelivere
     assert.equal(diagram.xml, await store.readArtifact(a, "architecture.drawio"));
     store.readModel = readModel;
 
+    // A diagram read never pairs one version's number with another version's XML.
+    instance.setView({ slug: a });
+    const patching = service.patchDiagram(a, 1, [{ op: "update_node", id: "kv", node: { label: "Concurrent vault" } }]);
+    const during = await instance.diagram(null);
+    await patching;
+    assert.equal(during.version, 2);
+    assert.match(during.xml, /Concurrent vault/);
+
     // Highlighting another design switches to it and keeps the highlight.
     instance.setView({ slug: a });
     await instance.invokeAction("highlight_nodes", { slug: b, nodeIds: ["db"] });

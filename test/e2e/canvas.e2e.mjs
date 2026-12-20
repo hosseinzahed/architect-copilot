@@ -538,6 +538,39 @@ try {
     }
   });
 
+  await step("approval is cancelled when the design changes while a save is pending", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    await page.waitForTimeout(1600);
+    /** @type {() => void} */
+    let release = () => undefined;
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    /** @param {import("playwright-core").Route} route */
+    const hold = async (route) => {
+      await gate;
+      await route.continue();
+    };
+    await page.route("**/api/edit", hold);
+    try {
+      const statusBefore = [(await service.getState(slug)).status, (await service.getState(other.slug)).status];
+      const xml = String(await inDrawio("window.currentXml()"));
+      await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), xml.replace('label="Key Store"', 'label="Key Store 2"'));
+      const saving = page.waitForRequest((r) => r.url().endsWith("/api/edit"));
+      await page.click("#btn-approve");
+      await saving;
+      await page.selectOption("#design-select", other.slug);
+      await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design shown");
+      release();
+      await until(async () => /selected design changed/.test(String(await page.textContent("#toast"))), "approval cancelled");
+      assert.deepEqual([(await service.getState(slug)).status, (await service.getState(other.slug)).status], statusBefore, "nothing was approved");
+    } finally {
+      release();
+      await page.unroute("**/api/edit", hold);
+    }
+    await page.selectOption("#design-select", slug);
+    await until(async () => /label="Key Store 2"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "first design shown again");
+  });
+
   await step("older versions are read-only: no approval, no export", async () => {
     if (useRealDrawio) return;
     const png = path.join(root, "docs/architecture", slug, "architecture.png");
