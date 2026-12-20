@@ -82,6 +82,19 @@
    */
   const action = (action, extra = {}) => post("api/action", { slug: ui.slug, action, ...extra });
 
+  /** Ids of this page's own api/view posts, so their SSE echoes are not applied a second time. */
+  const ownViews = new Set();
+  let viewSeq = 0;
+  /** @param {{ slug?: string | null, tab?: string }} view */
+  function postView(view) {
+    const viewId = `${Date.now().toString(36)}-${++viewSeq}`;
+    ownViews.add(viewId);
+    return post("api/view", { ...view, viewId }).catch((error) => {
+      ownViews.delete(viewId);
+      throw error;
+    });
+  }
+
   // ---------------------------------------------------------------- helpers
 
   /**
@@ -151,6 +164,54 @@
       dialog.showModal();
       text.focus();
     });
+  }
+
+  /** @type {WeakMap<Element, string>} */
+  const renderedSignatures = new WeakMap();
+
+  /**
+   * Replace an element's children only when `signature` differs from the last render, so state
+   * pushes don't rebuild unchanged UI (and close dropdowns or re-render Mermaid).
+   * @param {Element} el
+   * @param {string} signature
+   * @param {() => Array<Node | string>} build
+   */
+  function renderIfChanged(el, signature, build) {
+    if (renderedSignatures.get(el) === signature) return false;
+    renderedSignatures.set(el, signature);
+    el.replaceChildren(...build());
+    return true;
+  }
+
+  /**
+   * Rebuild a container without losing the user's place: an element inside it that has focus is
+   * found again by its data-focus-key and gets focus and caret back.
+   * @param {Element} container
+   * @param {() => void} rebuild
+   */
+  function withFocusPreserved(container, rebuild) {
+    const active = document.activeElement;
+    const key = active instanceof HTMLElement && container.contains(active) ? active.dataset.focusKey : undefined;
+    /** @type {[number, number, "forward" | "backward" | "none"] | null} */
+    let selection = null;
+    try {
+      const field = /** @type {HTMLInputElement} */ (active);
+      if (key && field.selectionStart != null && field.selectionEnd != null) selection = [field.selectionStart, field.selectionEnd, field.selectionDirection ?? "none"];
+    } catch {
+      // Inputs such as checkboxes have no selection.
+    }
+    rebuild();
+    if (!key) return;
+    const next = /** @type {HTMLInputElement | null} */ (container.querySelector(`[data-focus-key="${CSS.escape(key)}"]`));
+    if (!next) return;
+    next.focus();
+    if (selection) {
+      try {
+        next.setSelectionRange(...selection);
+      } catch {
+        // Not a text field.
+      }
+    }
   }
 
   /** @param {number | null | undefined} score */
@@ -505,7 +566,7 @@
       if (!editor.started) startEditor();
       else void loadDiagram(false);
     }
-    void post("api/view", { tab }).catch(() => undefined);
+    void postView({ tab }).catch(() => undefined);
   }
 
   function renderTabs() {
@@ -545,10 +606,12 @@
   /** @param {any} state */
   function renderHeader(state) {
     const select = /** @type {HTMLSelectElement} */ ($("design-select"));
-    select.replaceChildren(
-      h("option", { value: "", text: state?.designs?.length ? "Select a design…" : "No designs yet" }),
-      ...(state?.designs ?? []).map((/** @type {any} */ d) => h("option", { value: d.slug, text: `${d.title} (${d.slug})`, selected: d.slug === state.slug })),
-    );
+    const designs = (state?.designs ?? []).map((/** @type {any} */ d) => [d.slug, d.title]);
+    renderIfChanged(select, JSON.stringify([designs, state?.slug ?? null]), () => [
+      h("option", { value: "", text: designs.length ? "Select a design…" : "No designs yet" }),
+      ...designs.map(([slug, title]) => h("option", { value: slug, text: `${title} (${slug})`, selected: slug === state.slug })),
+    ]);
+    select.value = state?.slug ?? "";
     const design = state?.design;
     const badge = $("status-badge");
     badge.hidden = !design;
@@ -567,7 +630,7 @@
     const designs = state?.designs ?? [];
     list.replaceChildren(
       ...designs.map((/** @type {any} */ d) =>
-        h("button", { type: "button", class: "card", onclick: () => run(() => post("api/view", { slug: d.slug, tab: "diagram" })) }, [
+        h("button", { type: "button", class: "card", onclick: () => run(() => postView({ slug: d.slug, tab: "diagram" })) }, [
           h("strong", { text: d.title }),
           h("span", { class: "muted", text: `${d.status} · v${d.version} · ${d.source}` }),
           h("code", { text: d.slug }),
@@ -613,7 +676,8 @@
           selected: editor.viewingVersion === v.version,
         }),
       );
-    select.replaceChildren(current, ...older);
+    const signature = JSON.stringify([design.slug, design.version, (design.versions ?? []).map((/** @type {any} */ v) => v.version), editor.viewingVersion]);
+    renderIfChanged(select, signature, () => [current, ...older]);
     select.disabled = older.length === 0;
     const notice = $("version-notice");
     if (editor.viewingVersion != null) {
@@ -645,19 +709,46 @@
     void loadDiagram(true);
   }
 
+  /** @type {{ key: string | null }} */
+  const questionsView = { key: null };
+  /** @type {Map<string, Record<string, string | string[]>>} Unsent answers per question round. */
+  const answerDrafts = new Map();
+
+  /**
+   * @param {any} design
+   * @param {any} round
+   */
+  const roundKey = (design, round) => `${design.slug}:${round.round ?? ""}:${round.askedAt ?? ""}`;
+
   /** @param {any} design */
   function renderQuestions(design) {
     const container = $("questions");
+    let pendingSlot = /** @type {HTMLElement | null} */ (container.querySelector(":scope > .questions-pending"));
+    let historySlot = /** @type {HTMLElement | null} */ (container.querySelector(":scope > .questions-history"));
+    if (!pendingSlot || !historySlot) {
+      pendingSlot = h("div", { class: "questions-pending" });
+      historySlot = h("div", { class: "questions-history" });
+      container.replaceChildren(pendingSlot, historySlot);
+    }
     const rounds = design.clarifications ?? [];
     const pending = rounds.find((/** @type {any} */ r) => r.status === "pending");
     const count = $("questions-count");
     count.hidden = !pending;
     count.textContent = pending ? String(pending.questions.length) : "";
     count.classList.toggle("alert", Boolean(pending));
-    const children = [];
-    if (pending) children.push(questionForm(design, pending));
-    for (const round of rounds.filter((/** @type {any} */ r) => r.status === "answered").reverse()) {
-      children.push(
+
+    // The form is rebuilt only for a different round, so state pushes never touch inputs the user
+    // is typing in. Drafts restore answers if it is rebuilt (e.g. after switching designs).
+    const key = pending ? roundKey(design, pending) : null;
+    if (key !== questionsView.key) {
+      questionsView.key = key;
+      pendingSlot.replaceChildren(...(pending ? [questionForm(design, pending)] : []));
+    }
+
+    const answered = rounds.filter((/** @type {any} */ r) => r.status === "answered").reverse();
+    renderIfChanged(historySlot, JSON.stringify([Boolean(pending), answered]), () => {
+      if (!pending && answered.length === 0) return [h("p", { class: "muted", text: "No questions yet. The agent asks here when the request leaves important gaps." })];
+      return answered.map((/** @type {any} */ round) =>
         h("section", { class: "answered" }, [
           h("h2", { text: `Answered${round.answeredAt ? ` ${new Date(round.answeredAt).toLocaleString()}` : ""}` }),
           h(
@@ -670,9 +761,40 @@
           ),
         ]),
       );
+    });
+  }
+
+  /** @param {HTMLFormElement} form */
+  function readFormDraft(form) {
+    /** @type {Record<string, string | string[]>} */
+    const draft = {};
+    for (const el of Array.from(form.elements)) {
+      const field = /** @type {HTMLInputElement} */ (el);
+      if (!field.name) continue;
+      if (field.type === "checkbox" || field.type === "radio") {
+        const list = /** @type {string[]} */ (draft[field.name] ?? []);
+        if (field.checked) list.push(field.value);
+        draft[field.name] = list;
+      } else if ("value" in field) {
+        draft[field.name] = field.value;
+      }
     }
-    if (children.length === 0) children.push(h("p", { class: "muted", text: "No questions yet. The agent asks here when the request leaves important gaps." }));
-    container.replaceChildren(...children);
+    return draft;
+  }
+
+  /**
+   * @param {HTMLFormElement} form
+   * @param {Record<string, string | string[]> | undefined} draft
+   */
+  function applyFormDraft(form, draft) {
+    if (!draft) return;
+    for (const el of Array.from(form.elements)) {
+      const field = /** @type {HTMLInputElement} */ (el);
+      const saved = draft[field.name];
+      if (!field.name || saved === undefined) continue;
+      if (field.type === "checkbox" || field.type === "radio") field.checked = Array.isArray(saved) && saved.includes(field.value);
+      else field.value = String(saved);
+    }
   }
 
   /**
@@ -680,7 +802,8 @@
    * @param {any} round
    */
   function questionForm(design, round) {
-    const form = h("form", { class: "questions-form" });
+    const form = /** @type {HTMLFormElement} */ (h("form", { class: "questions-form" }));
+    const key = roundKey(design, round);
     if (round.intro) form.append(h("p", { text: round.intro }));
     for (const q of round.questions) {
       const name = `q-${q.id}`;
@@ -700,7 +823,13 @@
       form.append(fieldset);
     }
     form.append(h("div", { class: "panel-actions" }, [h("button", { type: "submit", class: "primary", text: "Send answers to the agent" })]));
-    form.addEventListener("input", (event) => /** @type {HTMLElement} */ (event.target).closest("fieldset")?.classList.remove("invalid"));
+    applyFormDraft(form, answerDrafts.get(key));
+    const saveDraft = () => answerDrafts.set(key, readFormDraft(form));
+    form.addEventListener("input", (event) => {
+      /** @type {HTMLElement} */ (event.target).closest("fieldset")?.classList.remove("invalid");
+      saveDraft();
+    });
+    form.addEventListener("change", saveDraft);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       /** @type {Record<string, string | string[]>} */
@@ -733,6 +862,7 @@
       }
       void run(async () => {
         await post("api/answers", { slug: design.slug, answers });
+        answerDrafts.delete(key);
         await refresh();
       }, "Answers sent to the agent");
     });
@@ -854,6 +984,9 @@
    * @param {string} emptyText
    */
   function renderMarkdown(container, markdown, emptyText) {
+    const signature = JSON.stringify([markdown ?? null, editor.dark]);
+    if (renderedSignatures.get(container) === signature) return;
+    renderedSignatures.set(container, signature);
     if (!markdown) {
       container.replaceChildren(h("p", { class: "muted", text: emptyText }));
       return;
@@ -909,13 +1042,26 @@
     }
   }
 
-  function renderPolicies() {
+  /** Signature of the policies the table currently shows; typing keeps it in sync with ui.policies. */
+  let policiesShown = "";
+
+  /** @param {boolean} [force] Rebuild even when the data is unchanged (rows added or removed). */
+  function renderPolicies(force = false) {
     const body = $("policy-rows");
+    const signature = JSON.stringify(ui.policies);
+    if (!force && signature === policiesShown) return;
+    policiesShown = signature;
+    withFocusPreserved(body, () => buildPolicyRows(body));
+  }
+
+  /** @param {HTMLElement} body */
+  function buildPolicyRows(body) {
     body.replaceChildren(
       ...ui.policies.map((p, index) => {
         const update = (/** @type {string} */ key, /** @type {any} */ value) => {
           ui.policies[index] = { ...ui.policies[index], [key]: value };
           ui.policiesDirty = true;
+          policiesShown = JSON.stringify(ui.policies);
         };
         const terms = (/** @type {string} */ kind) => (p.check?.[kind] ?? []).join(", ");
         const setTerms = (/** @type {string} */ kind, /** @type {string} */ value) => {
@@ -924,11 +1070,11 @@
           update("check", check);
         };
         return h("tr", {}, [
-          h("td", {}, [h("input", { type: "checkbox", checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
-          h("td", {}, [h("input", { type: "text", value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "checkbox", "data-focus-key": `${index}:enabled`, checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:category`, value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:rule`, value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:forbid`, value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:require`, value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
           h("td", {}, [
             h("button", {
               type: "button",
@@ -936,7 +1082,7 @@
               onclick: () => {
                 ui.policies.splice(index, 1);
                 ui.policiesDirty = true;
-                renderPolicies();
+                renderPolicies(true);
               },
             }),
           ]),
@@ -955,7 +1101,7 @@
     $("design-select").addEventListener("change", (/** @type {Event} */ e) => {
       const slug = /** @type {HTMLSelectElement} */ (e.target).value || null;
       editor.viewingVersion = null;
-      void run(() => post("api/view", { slug }));
+      void run(() => postView({ slug }));
     });
     $("version-select").addEventListener("change", (/** @type {Event} */ e) => {
       const value = /** @type {HTMLSelectElement} */ (e.target).value;
@@ -1026,7 +1172,8 @@
     $("btn-add-policy").addEventListener("click", () => {
       ui.policies.push({ category: "governance", rule: "", enabled: true });
       ui.policiesDirty = true;
-      renderPolicies();
+      renderPolicies(true);
+      /** @type {HTMLInputElement | null} */ ($("policy-rows").querySelector(`[data-focus-key="${ui.policies.length - 1}:rule"]`))?.focus();
     });
     $("btn-save-policies").addEventListener("click", () =>
       run(async () => {
@@ -1044,6 +1191,9 @@
     events.addEventListener("view", (e) => {
       const view = JSON.parse(/** @type {MessageEvent} */ (e).data);
       const slugChanged = view.slug !== ui.slug;
+      // The echo of this page's own tab selection: the tab is already shown, and applying an older
+      // echo after quicker clicks would flip it back.
+      if (view.viewId && ownViews.delete(view.viewId) && !slugChanged) return;
       if (slugChanged) editor.viewingVersion = null;
       if (view.tab && view.tab !== ui.tab) {
         ui.tab = view.tab;

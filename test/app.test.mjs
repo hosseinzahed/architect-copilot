@@ -348,6 +348,11 @@ test("canvas server: security, state, answers to the agent and command round-tri
     const events = openEvents(`${opened.url}events`);
     try {
       assert.deepEqual(await events.next("view"), { slug, tab: "diagram" });
+      // A page tags its own view changes so it can ignore their echo; malformed ids are dropped.
+      await post("api/view", { tab: "policies", viewId: "page-1" });
+      assert.deepEqual(await events.next("view", (d) => d.tab === "policies"), { slug, tab: "policies", viewId: "page-1" });
+      await post("api/view", { tab: "diagram", viewId: "<script>" });
+      assert.deepEqual(await events.next("view", (d) => d.tab === "diagram"), { slug, tab: "diagram" });
       const pending = instance.invokeAction("get_selection", {});
       const command = await events.next("command");
       assert.equal(command.command, "selection");

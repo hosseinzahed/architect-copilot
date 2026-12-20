@@ -198,7 +198,8 @@ export class CanvasInstance {
   }
 
   /**
-   * @param {{ slug?: string | null, tab?: string }} view
+   * @param {{ slug?: string | null, tab?: string, viewId?: string }} view `viewId` tags a page's own
+   *   view change so that page can ignore the echo.
    */
   setView(view) {
     if (view.slug !== undefined && view.slug !== this.slug) {
@@ -210,7 +211,7 @@ export class CanvasInstance {
       if (this.slug) this.unwatch = this.service.store.watchDesign(this.slug);
     }
     if (view.tab && TABS.includes(view.tab)) this.tab = view.tab;
-    this.broadcast("view", { slug: this.slug, tab: this.tab });
+    this.broadcast("view", { slug: this.slug, tab: this.tab, ...(view.viewId ? { viewId: view.viewId } : {}) });
   }
 
   /**
@@ -401,7 +402,7 @@ export class CanvasInstance {
         return {};
       }
       case "api/view":
-        this.setView({ slug: body.slug === null ? null : body.slug, tab: body.tab });
+        this.setView({ slug: body.slug === null ? null : body.slug, tab: body.tab, viewId: /^[\w-]{1,64}$/.test(str(body.viewId)) ? str(body.viewId) : undefined });
         return {};
       case "api/answers": {
         const slug = this.requireSlug(body.slug);

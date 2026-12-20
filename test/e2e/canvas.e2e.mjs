@@ -145,6 +145,30 @@ try {
   });
   await page.goto(url);
   const drawio = () => page.frames().find((f) => f.url().startsWith("https://embed.diagrams.net/"));
+  /**
+   * Type, let the agent write a file (the store watcher pushes a `changed` event and the page
+   * refreshes), then keep typing. Returns whether the same element kept focus and the full text.
+   * @param {string} selector
+   * @param {string} first
+   * @param {string} second
+   * @param {string} file artifact the "agent" writes in the design folder
+   */
+  const typeAcrossRefresh = async (selector, first, second, file) => {
+    await page.keyboard.type(first);
+    await page.evaluate((sel) => {
+      const el = /** @type {HTMLElement} */ (document.querySelector(sel));
+      el.dataset.probe = "original";
+    }, selector);
+    const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/state"));
+    await writeFile(path.join(root, "docs", "architecture", slug, file), `# Agent write ${Date.now()}\n`);
+    await refreshed;
+    await page.waitForTimeout(300);
+    await page.keyboard.type(second);
+    return page.evaluate((sel) => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector(sel));
+      return { sameElement: el?.dataset.probe === "original", focused: document.activeElement === el, value: el?.value };
+    }, selector);
+  };
   /** @param {string} expr */
   const inDrawio = (expr) => /** @type {Promise<any>} */ (drawio()?.evaluate(expr) ?? Promise.resolve(undefined));
 
@@ -181,6 +205,24 @@ try {
     assert.match(sent[0], /^\[Canvas\] The user answered the clarifying questions/);
     assert.match(sent[0], /> West Europe; Sweden Central/);
     await page.waitForSelector(".answered dt");
+  });
+
+  await step("an unsent question answer keeps focus and text across state pushes and design switches", async () => {
+    await service.askQuestions(slug, { questions: [{ id: "notes", question: "Anything else we should know?", type: "text" }] });
+    await page.click('[data-tab="questions"]');
+    await page.waitForSelector('textarea[name="q-notes"]');
+    await page.click('textarea[name="q-notes"]');
+    const probe = await typeAcrossRefresh('textarea[name="q-notes"]', "abc", "def", "design.md");
+    assert.deepEqual(probe, { sameElement: true, focused: true, value: "abcdef" });
+    // Switching to another design and back rebuilds the form; the draft is restored.
+    await page.selectOption("#design-select", other.slug);
+    await page.waitForSelector('textarea[name="q-notes"]', { state: "detached" });
+    await page.selectOption("#design-select", slug);
+    await page.waitForSelector('textarea[name="q-notes"]');
+    assert.equal(await page.inputValue('textarea[name="q-notes"]'), "abcdef");
+    await page.click("text=Send answers to the agent");
+    await until(() => sent.some((m) => m.includes("> abcdef")), "draft answer sent");
+    await page.waitForSelector('textarea[name="q-notes"]', { state: "detached" });
   });
 
   await step("an edit in the editor is synced to the model as a user edit", async () => {
@@ -305,14 +347,26 @@ try {
     await page.screenshot({ path: path.join(SCREENSHOTS, "5-sequence.png"), fullPage: true });
   });
 
-  await step("policies can be added and saved", async () => {
+  await step("policies can be added and saved while state pushes arrive", async () => {
     await page.click('[data-tab="policies"]');
     await page.click("#btn-add-policy");
-    await page.fill("#policy-rows tr:last-child td:nth-child(3) input", "No public IP addresses");
-    await page.fill("#policy-rows tr:last-child td:nth-child(4) input", "public-ip");
+    const rule = '#policy-rows tr:last-child [data-focus-key$=":rule"]';
+    assert.equal(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), rule), true, "the new rule input has focus");
+    const probe = await typeAcrossRefresh(rule, "No public", " IP addresses", "design.md");
+    assert.deepEqual(probe, { sameElement: true, focused: true, value: "No public IP addresses" });
+    await page.fill('#policy-rows tr:last-child [data-focus-key$=":forbid"]', "public-ip");
     await page.click("#btn-save-policies");
-    await until(() => existsSync(path.join(root, "docs/architecture/policies.json")), "policies.json");
-    const saved = JSON.parse(await readFile(path.join(root, "docs/architecture/policies.json"), "utf8"));
+    const file = path.join(root, "docs/architecture/policies.json");
+    /** @type {any} */
+    let saved = null;
+    await until(async () => {
+      try {
+        saved = JSON.parse(await readFile(file, "utf8"));
+        return saved.policies?.[0]?.rule === "No public IP addresses";
+      } catch {
+        return false;
+      }
+    }, "saved policy content");
     assert.deepEqual(saved.policies[0].check, { forbid: ["public-ip"] });
   });
 
@@ -341,6 +395,22 @@ try {
     await page.click("#btn-approve");
     await until(async () => (await service.getState(slug)).status === "approved", "approval");
     assert.ok(sent.some((m) => m.startsWith("[Canvas] The user approved the design")));
+  });
+
+  await step("echoes of the page's own tab changes are not re-applied", async () => {
+    await page.waitForTimeout(1000);
+    let stateFetches = 0;
+    /** @param {import("playwright-core").Request} request */
+    const count = (request) => {
+      if (request.url().endsWith("/api/state")) stateFetches++;
+    };
+    page.on("request", count);
+    for (const tab of ["assessment", "design", "sequence", "policies", "questions", "assessment", "design"]) await page.click(`[data-tab="${tab}"]`);
+    await page.waitForTimeout(1000);
+    page.off("request", count);
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-selected"), "true");
+    assert.equal(instance.tab, "design", "the server follows the page");
+    assert.equal(stateFetches, 0, "own echoes trigger no refresh");
   });
 
   await step("dark mode follows the host attribute and reloads the editor in dark mode", async () => {
