@@ -39,7 +39,9 @@ const PRIVATE_ACCESS_VALUES = new Set(["private", "private only", "private endpo
 export function publicNetworkAccess(node) {
   const value = node.properties?.publicNetworkAccess;
   if (value === undefined || String(value).trim() === "") return undefined;
-  return isAffirmative(value) && !PRIVATE_ACCESS_VALUES.has(normalizeText(String(value))) ? "enabled" : "disabled";
+  const normalized = normalizeText(String(value));
+  if (PRIVATE_ACCESS_VALUES.has(normalized) || ["disabled", "disable", "false", "no", "off", "0", "not enabled"].includes(normalized)) return "disabled";
+  return isAffirmative(value) ? "enabled" : undefined;
 }
 
 /**
