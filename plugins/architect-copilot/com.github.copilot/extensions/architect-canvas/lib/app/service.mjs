@@ -12,7 +12,7 @@ import { applyDiagramPatch, summarizePatchOperations } from "../core/patch.mjs";
 import { sequenceMarkdown } from "../core/sequence.mjs";
 import { diffEditorCells, mergeSummaries } from "../core/sync.mjs";
 import { isObject, slugify, str } from "../core/util.mjs";
-import { ARTIFACTS, assertSlug, isValidSlug } from "./store.mjs";
+import { ARTIFACTS, assertSlug, isValidSlug, PolicyFileError } from "./store.mjs";
 
 export const SCHEMA_VERSION = 1;
 export const STATUSES = /** @type {const} */ (["draft", "clarifying", "designed", "approved", "published"]);
@@ -153,7 +153,11 @@ export function createDesignService(store, registry) {
     }
     const xml = meta.xml ?? renderXml(diagram);
     await store.writeArtifact(model.slug, ARTIFACTS.drawio, xml, { emit: false });
-    if (bump) await store.saveVersion(model.slug, { version: model.version, by: meta.by, summary: meta.summary, createdAt: model.updatedAt, diagram, xml });
+    if (bump) {
+      // cellIds map user-created editor cells to model ids; restoring the XML needs them too.
+      const cellIds = model.sync?.cellIds && Object.keys(model.sync.cellIds).length ? model.sync.cellIds : undefined;
+      await store.saveVersion(model.slug, { version: model.version, by: meta.by, summary: meta.summary, createdAt: model.updatedAt, diagram, xml, ...(cellIds ? { cellIds } : {}) });
+    }
     await store.writeModel(model, { kinds: ["model", ARTIFACTS.drawio], origin: meta.origin });
     return model;
   }
@@ -171,6 +175,40 @@ export function createDesignService(store, registry) {
       .slice(0, 12)
       .map((f) => `${f.status.toUpperCase()} [${f.category}] ${f.message}`);
     return { status: result.status, counts: result.counts, issues };
+  }
+
+  /**
+   * Policies for validation feedback: an invalid policies.json is reported, not fatal.
+   * @returns {Promise<{ policies: any[], error: string | null }>}
+   */
+  async function readPoliciesSafe() {
+    try {
+      return { policies: await store.readPolicies(), error: null };
+    } catch (error) {
+      if (error instanceof PolicyFileError) return { policies: [], error: error.message };
+      throw error;
+    }
+  }
+
+  /** Policies for assessments and saving: an invalid policies.json stops the operation. */
+  async function readPoliciesStrict() {
+    try {
+      return await store.readPolicies();
+    } catch (error) {
+      if (error instanceof PolicyFileError) throw new ServiceError(`Governance policies could not be read: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * @param {any} diagram
+   * @param {any} model
+   * @param {{ policies: any[], error: string | null }} read
+   */
+  function validationWithPolicies(diagram, model, read) {
+    const result = quickValidation(diagram, model, read.policies);
+    if (read.error) result.issues.unshift(`FAIL [Policies] ${read.error} Team policies were not checked.`);
+    return result;
   }
 
   /** @param {any} model */
@@ -299,7 +337,8 @@ export function createDesignService(store, registry) {
      */
     async getState(slug, options = {}) {
       const model = await load(slug);
-      const policies = (await store.readPolicies()).filter((p) => p && p.enabled !== false);
+      const read = await readPoliciesSafe();
+      const policies = read.policies.filter((p) => p && p.enabled !== false);
       const files = await store.artifactStatus(slug);
       return {
         slug: model.slug,
@@ -323,6 +362,7 @@ export function createDesignService(store, registry) {
         approval: model.approval,
         publish: model.publish,
         policies,
+        ...(read.error ? { policiesError: read.error } : {}),
         files,
       };
     },
@@ -383,7 +423,7 @@ export function createDesignService(store, registry) {
       if (!normalized.title) normalized.title = model.title;
       const fixed = fixDiagram(normalized, { registry, resetLayout: true });
       const laidOut = withLayoutMetadata(/** @type {any} */ (fixed.data), options.keepLayout ? model.diagram : null, registry);
-      const policies = await store.readPolicies();
+      const policies = await readPoliciesSafe();
       await commitDiagram(model, laidOut, { by: "agent", summary: [`Rendered ${laidOut.nodes.length} nodes`] });
       return {
         slug,
@@ -391,7 +431,7 @@ export function createDesignService(store, registry) {
         status: model.status,
         stats: diagramStats(model),
         fixes: fixed.issues.length > 0 ? fixed.fixes.filter((f) => !/layout/i.test(f)) : [],
-        validation: quickValidation(laidOut, model, policies),
+        validation: validationWithPolicies(laidOut, model, policies),
         file: store.relative(store.artifactPath(slug, ARTIFACTS.drawio)),
       };
     },
@@ -415,7 +455,7 @@ export function createDesignService(store, registry) {
       const fixed = fixDiagram(result.data, { registry, resetLayout: false });
       const laidOut = withLayoutMetadata(/** @type {any} */ (fixed.data), model.diagram, registry);
       const summary = summarizePatchOperations(operations, { currentData: model.diagram, updatedData: laidOut, maxLines: 12 });
-      const policies = await store.readPolicies();
+      const policies = await readPoliciesSafe();
       await commitDiagram(model, laidOut, { by: "agent", summary });
       return {
         slug,
@@ -424,7 +464,7 @@ export function createDesignService(store, registry) {
         changes: summary,
         fixes: fixed.fixes,
         stats: diagramStats(model),
-        validation: quickValidation(laidOut, model, policies),
+        validation: validationWithPolicies(laidOut, model, policies),
       };
     },
 
@@ -448,7 +488,7 @@ export function createDesignService(store, registry) {
     async assess(slug, options = {}) {
       const model = await load(slug);
       if (!model.diagram) throw new ServiceError("This design has no diagram yet. Call architect_render_diagram first.");
-      const policies = await store.readPolicies();
+      const policies = await readPoliciesStrict();
       const result = assessArchitecture(model.diagram, {
         registry,
         policies,
@@ -505,7 +545,9 @@ export function createDesignService(store, registry) {
     /**
      * Apply edits the user made in the draw.io editor.
      * @param {string} slug
-     * @param {{ baseVersion: number, cells: any[], xml?: string, origin?: string }} edit
+     * @param {{ baseVersion: number, cells: any[], xml?: string, origin?: string, afterLoad?: boolean }} edit
+     *   afterLoad: the autosave arrived right after the page loaded this diagram, so an unchanged
+     *   model means draw.io only re-serialized it and the XML is not a user edit.
      */
     async applyUserEdit(slug, edit) {
       const model = await load(slug);
@@ -516,7 +558,14 @@ export function createDesignService(store, registry) {
       if (!Array.isArray(edit.cells)) throw new ServiceError("cells must be an array");
       const xml = typeof edit.xml === "string" && edit.xml.length < MAX_XML_BYTES && /^\s*<(mxfile|mxGraphModel)\b/.test(edit.xml) ? edit.xml : undefined;
       const result = diffEditorCells(model.diagram, edit.cells, { registry, cellIds: model.sync?.cellIds });
-      if (!result.changed) return { changed: false, version: model.version };
+      if (!result.changed) {
+        // Formatting-only edits (colors, waypoints, styles) don't change the model but must persist.
+        if (xml && !edit.afterLoad && xml !== (await store.readArtifact(slug, ARTIFACTS.drawio))) {
+          await store.writeArtifact(slug, ARTIFACTS.drawio, xml, { emit: false });
+          return { changed: false, formatted: true, version: model.version };
+        }
+        return { changed: false, version: model.version };
+      }
       model.sync = { cellIds: result.cellIds };
       if (!result.structural) {
         await commitDiagram(model, result.diagram, { by: "user", summary: result.summary, xml, origin: edit.origin, bump: false });
@@ -534,6 +583,8 @@ export function createDesignService(store, registry) {
       const model = await load(slug);
       const snapshot = await store.readVersion(slug, version);
       if (!snapshot?.diagram) throw new ServiceError(`Version ${version} is not available in this session`);
+      // The snapshot XML may contain user-created cells; restore their id mapping with it.
+      model.sync = { cellIds: snapshot.xml && isObject(snapshot.cellIds) ? snapshot.cellIds : {} };
       await commitDiagram(model, snapshot.diagram, { by: "user", summary: [`Restored version ${version}`], xml: snapshot.xml });
       return { slug, version: model.version, restored: version };
     },
@@ -587,12 +638,33 @@ export function createDesignService(store, registry) {
     },
 
     /**
+     * Return an answered round to pending (its answers could not be delivered to the agent).
      * @param {string} slug
-     * @param {"approved"} status
+     * @param {number} roundNumber
      */
-    async approve(slug, status = "approved") {
+    async reopenQuestions(slug, roundNumber) {
+      const model = await load(slug);
+      const round = (model.clarifications ?? []).find((/** @type {any} */ c) => c.round === roundNumber && c.status === "answered");
+      if (!round) return { reopened: false };
+      round.status = "pending";
+      delete round.answeredAt;
+      model.updatedAt = now();
+      await store.writeModel(model, { kinds: ["model", "questions"] });
+      return { reopened: true };
+    },
+
+    /**
+     * @param {string} slug
+     * @param {{ version?: number }} [options] The version the user reviewed; approval fails if the
+     *   design has moved on since.
+     */
+    async approve(slug, options = {}) {
+      const status = "approved";
       const model = await load(slug);
       if (!model.diagram) throw new ServiceError("There is no diagram to approve yet");
+      if (options.version != null && Number(options.version) !== model.version) {
+        throw new ServiceError(`The design is now at v${model.version}, not the v${options.version} you reviewed. Review the current version, then approve it.`);
+      }
       model.status = status;
       model.approval = { version: model.version, approvedAt: now() };
       model.updatedAt = now();
@@ -604,9 +676,14 @@ export function createDesignService(store, registry) {
      * @param {string} slug
      * @param {"png" | "svg" | "xmlsvg"} format
      * @param {string} data data URI or raw SVG text from the draw.io export
+     * @param {{ version?: number }} [options] The diagram version that was exported; the export is
+     *   rejected if the design has changed since, so artifacts never mix versions.
      */
-    async writeExport(slug, format, data) {
-      await load(slug);
+    async writeExport(slug, format, data, options = {}) {
+      const model = await load(slug);
+      if (options.version != null && Number(options.version) !== model.version) {
+        throw new ServiceError(`The design changed to v${model.version} while v${options.version} was being exported. Export again.`);
+      }
       const name = format === "png" ? ARTIFACTS.png : format === "svg" ? ARTIFACTS.svg : ARTIFACTS.drawioSvg;
       const content = decodeExport(format, data);
       const file = await store.writeArtifact(slug, name, content);
@@ -623,6 +700,7 @@ export function createDesignService(store, registry) {
     /** @param {unknown} raw */
     async savePolicies(raw) {
       if (!Array.isArray(raw)) throw new ServiceError("policies must be an array");
+      await readPoliciesStrict();
       const policies = raw.filter(isObject).slice(0, 200).map((p, i) => {
         /** @type {Record<string, any>} */
         const out = { id: slugify(str(p.id)) || `policy-${i + 1}`, category: str(p.category).slice(0, 60) || "governance", rule: str(p.rule).slice(0, 1000), enabled: p.enabled !== false };
@@ -658,7 +736,7 @@ export function createDesignService(store, registry) {
     return run;
   }
   const mutable = /** @type {Record<string, (...args: any[]) => Promise<unknown>>} */ (/** @type {unknown} */ (service));
-  for (const name of ["renderDiagram", "patchDiagram", "fixDiagram", "assess", "sequence", "applyUserEdit", "restoreVersion", "askQuestions", "answerQuestions", "approve"]) {
+  for (const name of ["renderDiagram", "patchDiagram", "fixDiagram", "assess", "sequence", "applyUserEdit", "restoreVersion", "askQuestions", "answerQuestions", "reopenQuestions", "approve", "writeExport"]) {
     const operation = mutable[name];
     mutable[name] = (slug, ...rest) => serialized(`design:${slug}`, () => operation(slug, ...rest));
   }

@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { ServiceError } from "./service.mjs";
-import { ARTIFACTS, isValidSlug } from "./store.mjs";
+import { ARTIFACTS, isValidSlug, PolicyFileError } from "./store.mjs";
 import { TABS } from "./manifest.mjs";
 import { str } from "../core/util.mjs";
 
@@ -325,19 +325,31 @@ export class CanvasInstance {
   }
 
   async state() {
+    // Snapshot the view first: the user can switch designs while the reads below are pending, and
+    // the response must describe one design consistently.
+    const { slug, tab, highlight } = this;
     const designs = await this.service.listDesigns();
-    const policies = await this.service.store.readPolicies();
+    /** @type {any[]} */
+    let policies = [];
+    /** @type {string | null} */
+    let policiesError = null;
+    try {
+      policies = await this.service.store.readPolicies();
+    } catch (error) {
+      if (!(error instanceof PolicyFileError)) throw error;
+      policiesError = error.message;
+    }
     /** @type {any} */
     let design = null;
-    if (this.slug) {
-      const model = await this.service.store.readModel(this.slug);
+    if (slug) {
+      const model = await this.service.store.readModel(slug);
       if (model) {
         const store = this.service.store;
         const [designMd, sequenceMd, versions, files] = await Promise.all([
-          store.readArtifact(this.slug, ARTIFACTS.design),
-          store.readArtifact(this.slug, ARTIFACTS.sequence),
-          store.listVersions(this.slug),
-          store.artifactStatus(this.slug),
+          store.readArtifact(slug, ARTIFACTS.design),
+          store.readArtifact(slug, ARTIFACTS.sequence),
+          store.listVersions(slug),
+          store.artifactStatus(slug),
         ]);
         design = {
           slug: model.slug,
@@ -363,26 +375,28 @@ export class CanvasInstance {
         };
       }
     }
-    return { instanceId: this.instanceId, slug: this.slug, tab: this.tab, highlight: this.highlight, designs, policies, design };
+    return { instanceId: this.instanceId, slug, tab, highlight, designs, policies, ...(policiesError ? { policiesError } : {}), design };
   }
 
   /** @param {string | null} versionParam */
   async diagram(versionParam) {
-    if (!this.slug) return { version: null, xml: null };
-    const model = await this.service.store.readModel(this.slug);
-    if (!model) return { version: null, xml: null };
+    // Snapshot the view so the XML, version and highlight all belong to the same design.
+    const { slug, highlight } = this;
+    if (!slug) return { slug: null, version: null, xml: null };
+    const model = await this.service.store.readModel(slug);
+    if (!model) return { slug, version: null, xml: null };
     const requested = versionParam ? Number(versionParam) : model.version;
     if (requested !== model.version) {
-      const snapshot = await this.service.store.readVersion(this.slug, requested);
+      const snapshot = await this.service.store.readVersion(slug, requested);
       if (!snapshot) throw new ServiceError(`Version ${requested} is not available`);
-      return { version: requested, current: false, xml: snapshot.xml ?? this.service.renderXml(snapshot.diagram) };
+      return { slug, version: requested, current: false, xml: snapshot.xml ?? this.service.renderXml(snapshot.diagram) };
     }
-    if (!model.diagram) return { version: model.version, current: true, xml: null };
-    if (this.highlight?.nodeIds.length) {
-      return { version: model.version, current: true, highlighted: true, xml: this.service.renderXml(model.diagram, { highlight: this.highlight.nodeIds }) };
+    if (!model.diagram) return { slug, version: model.version, current: true, xml: null };
+    if (highlight?.nodeIds.length) {
+      return { slug, version: model.version, current: true, highlighted: true, xml: this.service.renderXml(model.diagram, { highlight: highlight.nodeIds }) };
     }
-    const xml = (await this.service.store.readArtifact(this.slug, ARTIFACTS.drawio)) ?? this.service.renderXml(model.diagram);
-    return { version: model.version, current: true, xml };
+    const xml = (await this.service.store.readArtifact(slug, ARTIFACTS.drawio)) ?? this.service.renderXml(model.diagram);
+    return { slug, version: model.version, current: true, xml };
   }
 
   /**
@@ -412,18 +426,32 @@ export class CanvasInstance {
           const text = Array.isArray(answer) ? answer.join("; ") : (answer ?? "(no answer)");
           return `${i + 1}. ${oneLine(q.question, 500)}\n${quote(text)}`;
         });
-        await this.sendToAgent(
-          canvasMessage("The user answered the clarifying questions in the architect canvas.", { title, slug }, [
-            ...lines,
-            "",
-            "Record these as requirements (architect_update_design) and continue the workflow: research, then design.",
-          ]),
-        );
+        try {
+          await this.sendToAgent(
+            canvasMessage("The user answered the clarifying questions in the architect canvas.", { title, slug }, [
+              ...lines,
+              "",
+              "Record these as requirements (architect_update_design) and continue the workflow: research, then design.",
+            ]),
+          );
+        } catch (error) {
+          // Not delivered: return the round to pending so the form (and the user's answers) stay
+          // and Send can be retried.
+          await this.service.reopenQuestions(slug, round.round).catch(() => undefined);
+          this.log(`could not deliver answers: ${error instanceof Error ? error.message : String(error)}`, "warning");
+          throw new CanvasActionError("send_failed", "Your answers could not be sent to the agent. They are kept in the form; try Send again.");
+        }
         return {};
       }
       case "api/edit": {
         const slug = this.requireSlug(body.slug);
-        return await this.service.applyUserEdit(slug, { baseVersion: Number(body.baseVersion), cells: body.cells, xml: body.xml, origin: this.instanceId });
+        return await this.service.applyUserEdit(slug, {
+          baseVersion: Number(body.baseVersion),
+          cells: body.cells,
+          xml: body.xml,
+          afterLoad: body.afterLoad === true,
+          origin: this.instanceId,
+        });
       }
       case "api/policies":
         return await this.service.savePolicies(body.policies);
@@ -454,7 +482,7 @@ export class CanvasInstance {
     const describeNode = (n) => `- ${oneLine(n.label) || oneLine(n.id)}${n.service ? ` (${oneLine(n.service)})` : ""}${n.id ? ` [id: ${oneLine(n.id, 80)}]` : ""}`;
     switch (action) {
       case "approve": {
-        const result = await this.service.approve(slug);
+        const result = await this.service.approve(slug, { version: Number.isInteger(body.version) ? body.version : undefined });
         await this.sendToAgent(
           canvasMessage("The user approved the design in the architect canvas.", ref, [
             "Finalize design.md if needed. Do not publish unless the user asks you to (or presses Publish).",
@@ -534,7 +562,9 @@ export class CanvasInstance {
       case "export": {
         const format = ["png", "svg", "xmlsvg"].includes(body.format) ? body.format : null;
         if (!format) throw new CanvasActionError("bad_request", "format must be png, svg or xmlsvg");
-        return await this.service.writeExport(slug, format, str(body.data));
+        // The page only exports the current, unhighlighted diagram and names the version it showed.
+        if (!Number.isInteger(body.version)) throw new CanvasActionError("bad_request", "version is required");
+        return await this.service.writeExport(slug, format, str(body.data), { version: body.version });
       }
       default:
         throw new CanvasActionError("bad_request", `Unknown action ${action}`);
@@ -569,9 +599,10 @@ export class CanvasInstance {
         const known = new Set((model?.diagram?.nodes ?? []).map((/** @type {any} */ n) => n.id));
         const ids = (Array.isArray(input.nodeIds) ? input.nodeIds : []).map((/** @type {unknown} */ v) => str(v));
         const found = ids.filter((id) => known.has(id));
-        this.highlight = found.length ? { nodeIds: found, message: str(input.message).slice(0, 300) || undefined } : null;
+        // Switch the view first: changing designs clears the previous design's highlight.
         if (slug !== this.slug) this.setView({ slug, tab: "diagram" });
         else this.setView({ tab: "diagram" });
+        this.highlight = found.length ? { nodeIds: found, message: str(input.message).slice(0, 300) || undefined } : null;
         this.broadcast("changed", { slug, kinds: ["highlight"] });
         return { highlighted: found, unknown: ids.filter((id) => !known.has(id)) };
       }
@@ -584,9 +615,18 @@ export class CanvasInstance {
         const slug = this.requireSlug(input.slug);
         const format = ["png", "svg", "xmlsvg"].includes(input.format) ? input.format : null;
         if (!format) throw new CanvasActionError("bad_request", "format must be png, svg or xmlsvg");
+        const model = await this.service.store.readModel(slug);
+        if (!model?.diagram) throw new CanvasActionError("not_found", `Design "${slug}" has no diagram to export`);
+        // Export the design's current, unhighlighted diagram: show it, then let the page load that
+        // exact version before exporting. The service rejects the result if the version moved on.
         if (slug !== this.slug) this.setView({ slug, tab: "diagram" });
-        const data = await this.request("export", { format }, 60_000);
-        return await this.service.writeExport(slug, format, str(/** @type {any} */ (data)?.data ?? data));
+        else if (this.tab !== "diagram") this.setView({ tab: "diagram" });
+        if (this.highlight) {
+          this.highlight = null;
+          this.broadcast("changed", { slug, kinds: ["highlight"] });
+        }
+        const data = await this.request("export", { format, slug, version: model.version }, 60_000);
+        return await this.service.writeExport(slug, format, str(/** @type {any} */ (data)?.data ?? data), { version: model.version });
       }
       default:
         throw new CanvasActionError("unknown_action", `Unknown action ${name}`);
@@ -631,6 +671,13 @@ export class CanvasHost {
    */
   async open(ctx) {
     const input = ctx.input && typeof ctx.input === "object" ? ctx.input : {};
+    // Validate the requested design before starting anything, so a failed open leaves no server.
+    if (input.slug) {
+      if (typeof input.slug !== "string" || !isValidSlug(input.slug)) throw new CanvasActionError("invalid_slug", `Invalid design slug ${JSON.stringify(input.slug)}`);
+      if (!(await ctx.service.store.exists(input.slug))) {
+        throw new CanvasActionError("not_found", `Design "${input.slug}" does not exist. Call architect_create_design first.`);
+      }
+    }
     let instance = this.instances.get(ctx.instanceId);
     if (instance && instance.service !== ctx.service) {
       instance.close();
@@ -638,17 +685,20 @@ export class CanvasHost {
       instance = undefined;
     }
     if (!instance) {
-      instance = new CanvasInstance({ instanceId: ctx.instanceId, service: ctx.service, session: ctx.session, webDir: this.webDir, log: this.log });
-      this.instances.set(ctx.instanceId, instance);
-      await instance.start();
+      const created = new CanvasInstance({ instanceId: ctx.instanceId, service: ctx.service, session: ctx.session, webDir: this.webDir, log: this.log });
+      try {
+        await created.start();
+      } catch (error) {
+        created.close();
+        throw error;
+      }
+      this.instances.set(ctx.instanceId, created);
+      instance = created;
     } else {
       instance.session = ctx.session;
     }
     if (input.slug !== undefined || input.tab !== undefined) {
-      if (input.slug && !(await ctx.service.store.exists(input.slug))) {
-        throw new CanvasActionError("not_found", `Design "${input.slug}" does not exist. Call architect_create_design first.`);
-      }
-      instance.setView({ slug: input.slug ?? instance.slug, tab: input.tab });
+      instance.setView({ slug: input.slug || instance.slug, tab: input.tab });
     }
     const model = instance.slug ? await ctx.service.store.readModel(instance.slug) : null;
     return {

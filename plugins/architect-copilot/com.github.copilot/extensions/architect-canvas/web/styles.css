@@ -178,6 +178,9 @@ a {
   border-bottom-color: var(--accent);
   font-weight: 600;
 }
+.error-text {
+  color: var(--danger);
+}
 .count {
   display: inline-block;
   min-width: 16px;

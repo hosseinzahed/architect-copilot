@@ -10,6 +10,19 @@
   const DRAWIO_ORIGIN = "https://embed.diagrams.net";
   const TABS = ["diagram", "questions", "assessment", "design", "sequence", "policies"];
   const SAVE_DEBOUNCE_MS = 800;
+  /** After draw.io acknowledges a load, autosaves are likely re-serializations of that load. */
+  const LOAD_SETTLE_MS = 1200;
+  /** Relative links in design documents that open a canvas tab instead of a file. */
+  const ARTIFACT_TABS = /** @type {Record<string, string>} */ ({
+    "architecture.drawio": "diagram",
+    "architecture.drawio.svg": "diagram",
+    "architecture.svg": "diagram",
+    "architecture.png": "diagram",
+    "assessment.md": "assessment",
+    "sequence.md": "sequence",
+    "design.md": "design",
+    "../policies.json": "policies",
+  });
 
   /** @param {string} id @returns {any} */
   const $ = (id) => document.getElementById(id);
@@ -21,8 +34,17 @@
     started: false,
     ready: false,
     dark: false,
-    /** @type {string | null} */
+    /** @type {string | null} Key of the diagram draw.io acknowledged loading (slug:version:highlight). */
     loadedKey: null,
+    /** @type {string | null} Key of the latest diagram this page asked for. */
+    requestedKey: null,
+    /** Token of the latest load request; responses for older tokens are discarded. */
+    loadSeq: 0,
+    /** @type {Array<{ seq: number, key: string, slug: string, version: number, readOnly: boolean, highlighted: boolean }>} Loads sent to draw.io, acknowledged in order. */
+    sentLoads: [],
+    loadedHighlighted: false,
+    /** @type {string | null} Why the last save failed (checked before model-dependent actions). */
+    saveFailure: null,
     /** @type {number | null} */
     loadedVersion: null,
     /** @type {number | null} */
@@ -31,7 +53,7 @@
     suppressUntil: 0,
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     saveTimer: undefined,
-    /** @type {{ xml: string, slug: string, version: number } | null} */
+    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean } | null} */
     pendingSave: null,
     /** Saves run one after another so each can rebase onto the version the previous one produced. */
     saveChain: Promise.resolve(),
@@ -41,7 +63,7 @@
     loadedSlug: null,
     /** @type {Array<{ id: number, resolve: (v: any) => void, reject: (e: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
     pendingExports: [],
-    /** @type {Array<() => void>} */
+    /** @type {Array<{ check: () => boolean, done: () => void }>} */
     readyWaiters: [],
     seq: 0,
   };
@@ -77,10 +99,16 @@
   }
 
   /**
+   * Model-dependent toolbar action. Pending editor changes are saved first so the action sees them;
+   * it stops if that save failed or conflicted.
    * @param {string} action
    * @param {Record<string, unknown>} [extra]
    */
-  const action = (action, extra = {}) => post("api/action", { slug: ui.slug, action, ...extra });
+  const action = async (action, extra = {}) => {
+    const slug = ui.slug;
+    await settleEdits();
+    return post("api/action", { slug, action, ...extra });
+  };
 
   /** Ids of this page's own api/view posts, so their SSE echoes are not applied a second time. */
   const ownViews = new Set();
@@ -260,8 +288,18 @@
   function startEditor() {
     editor.started = true;
     editor.ready = false;
-    editor.loadedKey = null;
+    forgetLoads();
     frame.src = drawioUrl();
+  }
+
+  /** Nothing reliable is in the editor: ignore autosaves until the next acknowledged load. */
+  function forgetLoads() {
+    editor.loadedKey = null;
+    editor.requestedKey = null;
+    editor.loadedSlug = null;
+    editor.loadedVersion = null;
+    editor.loadedHighlighted = false;
+    editor.sentLoads = [];
   }
 
   /** @param {Record<string, unknown>} message */
@@ -284,13 +322,23 @@
         break;
       case "init":
         editor.ready = true;
-        editor.loadedKey = null;
+        forgetLoads();
         void loadDiagram(true);
         break;
-      case "load":
-        editor.suppressUntil = Date.now() + 1200;
-        for (const resolve of editor.readyWaiters.splice(0)) resolve();
+      case "load": {
+        // draw.io acknowledges load actions in order. Only the latest request counts as loaded.
+        const ack = editor.sentLoads.shift();
+        if (ack && ack.seq === editor.loadSeq) {
+          editor.loadedKey = ack.key;
+          editor.loadedSlug = ack.slug;
+          editor.loadedVersion = ack.version;
+          editor.loadedHighlighted = ack.highlighted;
+          editor.readOnly = ack.readOnly;
+          editor.suppressUntil = Date.now() + LOAD_SETTLE_MS;
+          notifyEditorWaiters();
+        }
         break;
+      }
       case "autosave":
         onAutosave(String(msg.xml ?? ""));
         break;
@@ -319,49 +367,86 @@
     const hasDiagram = Boolean(design?.hasDiagram);
     $("diagram-empty").hidden = hasDiagram;
     if (!design || !hasDiagram || !editor.ready) return;
-    const version = editor.viewingVersion ?? design.version;
+    const viewing = editor.viewingVersion;
+    const version = viewing ?? design.version;
     const key = `${design.slug}:${version}:${highlightKey()}`;
-    if (!force && key === editor.loadedKey) return;
+    if (!force && key === editor.requestedKey) return;
     // An edit captured against the diagram being replaced is saved against that diagram's own
     // slug and version (the server rejects it as a conflict if the version moved on).
     flushPendingSave();
-    // Until the new diagram is in the editor, autosaves still describe the old one: ignore them.
-    editor.loadedVersion = null;
+    // Until draw.io acknowledges the new diagram, autosaves still describe the old one: ignore them.
+    const seq = ++editor.loadSeq;
+    editor.requestedKey = key;
+    editor.loadedKey = null;
     editor.loadedSlug = null;
-    editor.loadedKey = key;
-    const res = await get(`api/diagram${editor.viewingVersion != null ? `?version=${editor.viewingVersion}` : ""}`).catch((error) => {
-      toast(error.message, { error: true });
+    editor.loadedVersion = null;
+    const res = await get(`api/diagram${viewing != null ? `?version=${viewing}` : ""}`).catch((error) => {
+      if (seq === editor.loadSeq) toast(error.message, { error: true });
       return null;
     });
-    if (!res?.xml) return;
-    editor.loadedVersion = res.version;
-    editor.loadedSlug = design.slug;
-    editor.readOnly = !res.current || Boolean(res.highlighted);
-    editor.suppressUntil = Date.now() + 1500;
-    toDrawio({ action: "load", xml: res.xml, autosave: editor.readOnly ? 0 : 1, fit: 1 });
+    // A newer design, version or highlight was requested meanwhile: this response is stale.
+    if (seq !== editor.loadSeq) return;
+    if (!res?.xml || res.slug !== design.slug) {
+      // Let the next refresh retry instead of treating this request as loaded.
+      editor.requestedKey = null;
+      return;
+    }
+    const readOnly = !res.current || Boolean(res.highlighted);
+    editor.readOnly = readOnly;
+    editor.sentLoads.push({ seq, key, slug: design.slug, version: res.version, readOnly, highlighted: Boolean(res.highlighted) });
+    toDrawio({ action: "load", xml: res.xml, autosave: readOnly ? 0 : 1, fit: 1 });
   }
 
-  function waitForEditor(timeoutMs = 25000) {
+  /** @param {(() => boolean) | undefined} match */
+  function editorShows(match) {
+    return editor.ready && editor.loadedKey !== null && editor.loadedKey === editor.requestedKey && (!match || match());
+  }
+
+  function notifyEditorWaiters() {
+    editor.readyWaiters = editor.readyWaiters.filter((waiter) => {
+      if (!waiter.check()) return true;
+      waiter.done();
+      return false;
+    });
+  }
+
+  /**
+   * Resolve once draw.io has acknowledged loading the latest requested diagram (and `match`, if
+   * given, accepts it), so exports and selections never read a diagram that is being replaced.
+   * @param {() => boolean} [match]
+   * @param {number} [timeoutMs]
+   */
+  function waitForEditor(match, timeoutMs = 25000) {
     if (ui.tab !== "diagram") selectTab("diagram");
     if (!editor.started) startEditor();
-    if (editor.ready && editor.loadedKey) return Promise.resolve();
+    if (editorShows(match)) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("The diagram editor did not finish loading")), timeoutMs);
-      editor.readyWaiters.push(() => {
-        clearTimeout(timer);
-        resolve(undefined);
-      });
+      const waiter = {
+        check: () => editorShows(match),
+        done: () => {
+          clearTimeout(timer);
+          resolve(undefined);
+        },
+      };
+      const timer = setTimeout(() => {
+        editor.readyWaiters = editor.readyWaiters.filter((w) => w !== waiter);
+        reject(new Error("The diagram editor did not finish loading"));
+      }, timeoutMs);
+      editor.readyWaiters.push(waiter);
     });
   }
 
   /**
    * @param {Record<string, unknown>} params
-   * @returns {Promise<any>}
+   * @param {() => boolean} [match]
+   * @returns {Promise<{ msg: any, slug: string, version: number }>}
    */
-  async function drawioExport(params) {
-    await waitForEditor();
+  async function drawioExport(params, match) {
+    await waitForEditor(match);
+    const key = editor.loadedKey;
+    const shown = { slug: /** @type {string} */ (editor.loadedSlug), version: /** @type {number} */ (editor.loadedVersion) };
     const id = ++editor.seq;
-    return new Promise((resolve, reject) => {
+    const msg = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         editor.pendingExports = editor.pendingExports.filter((p) => p.id !== id);
         reject(new Error("draw.io did not return the export"));
@@ -369,18 +454,24 @@
       editor.pendingExports.push({ id, resolve, reject, timer });
       toDrawio({ action: "export", requestId: id, spin: "Exporting", ...params });
     });
+    if (editor.loadedKey !== key) throw new Error("The diagram changed while exporting. Try again.");
+    return { msg, ...shown };
   }
 
-  /** @param {string} format */
-  async function exportData(format) {
+  /**
+   * Export the diagram draw.io shows, with the design and version it belongs to.
+   * @param {string} format
+   * @param {() => boolean} [match]
+   */
+  async function exportData(format, match) {
     const params = format === "png" ? { format: "png", border: 10, scale: 2 } : { format, border: 10 };
-    const msg = await drawioExport(params);
+    const { msg, slug, version } = await drawioExport(params, match);
     if (!msg?.data) throw new Error(msg?.message?.error || "Export returned no data");
-    return String(msg.data);
+    return { data: String(msg.data), slug, version };
   }
 
   async function selectionData() {
-    const msg = await drawioExport({ format: "json", selection: true });
+    const { msg } = await drawioExport({ format: "json", selection: true });
     /** @type {any} */
     let data = msg?.data;
     if (typeof data === "string") {
@@ -464,10 +555,21 @@
 
   /** @param {string} xml */
   function onAutosave(xml) {
-    if (!xml || editor.readOnly || Date.now() < editor.suppressUntil || !editor.loadedSlug || editor.loadedVersion == null) return;
+    if (!xml || editor.readOnly || !editor.loadedSlug || editor.loadedVersion == null) return;
     clearTimeout(editor.saveTimer);
-    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion };
-    editor.saveTimer = setTimeout(flushPendingSave, SAVE_DEBOUNCE_MS);
+    // Right after a load, draw.io may re-serialize the diagram. Such autosaves are kept (a real
+    // edit can arrive then too) but flagged, so the extension ignores them if nothing changed.
+    const settle = Math.max(0, editor.suppressUntil - Date.now());
+    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion, afterLoad: settle > 0 };
+    editor.saveTimer = setTimeout(flushPendingSave, settle + SAVE_DEBOUNCE_MS);
+  }
+
+  /** Save pending editor changes now and wait for every queued save; throw if one failed. */
+  async function settleEdits() {
+    editor.saveFailure = null;
+    flushPendingSave();
+    await editor.saveChain;
+    if (editor.saveFailure) throw new Error(editor.saveFailure);
   }
 
   function flushPendingSave() {
@@ -477,7 +579,7 @@
     if (pending) editor.saveChain = editor.saveChain.then(() => saveEdit(pending));
   }
 
-  /** @param {{ xml: string, slug: string, version: number }} edit */
+  /** @param {{ xml: string, slug: string, version: number, afterLoad: boolean }} edit */
   async function saveEdit(edit) {
     // Each autosave carries the whole editor state, so an edit made on top of this page's own
     // earlier save can be rebased onto the version that save produced.
@@ -488,8 +590,9 @@
     const shown = () => editor.loadedSlug === edit.slug && editor.loadedVersion === base;
     try {
       const cells = await parseCells(edit.xml);
-      const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml });
+      const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml, afterLoad: edit.afterLoad });
       if (res.conflict) {
+        editor.saveFailure = "Your last edit was not saved because the diagram changed meanwhile. Review the latest version, then try again.";
         toast("Your last edit was not saved because the diagram changed meanwhile (the agent updated it). The latest version is shown; please redo the edit.", { error: true });
         if (shown()) {
           await refresh();
@@ -500,12 +603,15 @@
       if (res.changed && res.structural) {
         editor.ownVersions.set(`${edit.slug}:${base}`, res.version);
         if (shown()) {
+          const key = `${edit.slug}:${res.version}:${highlightKey()}`;
+          if (editor.requestedKey === editor.loadedKey) editor.requestedKey = key;
           editor.loadedVersion = res.version;
-          editor.loadedKey = `${edit.slug}:${res.version}:${highlightKey()}`;
+          editor.loadedKey = key;
         }
         toast(`Saved: ${(res.summary ?? []).slice(0, 3).join("; ")}`);
       }
     } catch (error) {
+      editor.saveFailure = `Your last edit could not be saved: ${error instanceof Error ? error.message : String(error)}`;
       toast(`Could not save the edit: ${error instanceof Error ? error.message : String(error)}`, { error: true });
     }
   }
@@ -517,12 +623,32 @@
     try {
       let data;
       if (cmd.command === "selection") data = await selectionData();
-      else if (cmd.command === "export") data = { data: await exportData(String(cmd.payload?.format ?? "png")) };
+      else if (cmd.command === "export") data = { data: await agentExport(cmd.payload ?? {}) };
       else throw new Error(`Unknown command ${cmd.command}`);
       await post("api/respond", { id: cmd.id, ok: true, data });
     } catch (error) {
       await post("api/respond", { id: cmd.id, ok: false, error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Export for the agent: the extension already switched to the design and cleared any highlight;
+   * show that design's current version, wait until draw.io has loaded exactly it, then export.
+   * @param {{ format?: string, slug?: string, version?: number }} payload
+   */
+  async function agentExport(payload) {
+    const format = String(payload.format ?? "png");
+    if (!payload.slug) return (await exportData(format)).data;
+    const { slug, version } = payload;
+    editor.viewingVersion = null;
+    if (ui.slug !== slug || ui.state?.design?.version !== version || highlightKey()) await refresh();
+    if (ui.slug !== slug) throw new Error(`The canvas is not showing ${slug}`);
+    if (ui.state?.design?.version !== version) throw new Error("The design changed before the export started. Export again.");
+    render();
+    if (ui.tab !== "diagram") selectTab("diagram");
+    else void loadDiagram(false);
+    const result = await exportData(format, () => editor.loadedSlug === slug && editor.loadedVersion === version && !editor.loadedHighlighted && !editor.readOnly);
+    return result.data;
   }
 
   // ---------------------------------------------------------------- state + rendering
@@ -544,7 +670,9 @@
           ui.slug = ui.state.slug;
           if (!ui.policiesDirty) ui.policies = structuredClone(ui.state.policies ?? []);
           render();
-          if (ui.tab === "diagram") await loadDiagram(false);
+          // Not awaited: a slow diagram fetch must not hold up state updates; superseded
+          // responses are discarded by loadDiagram's request token.
+          if (ui.tab === "diagram") void loadDiagram(false);
         } catch (error) {
           toast(error instanceof Error ? error.message : String(error), { error: true });
         }
@@ -575,6 +703,8 @@
     for (const btn of document.querySelectorAll(".tabs button")) {
       const tab = /** @type {HTMLElement} */ (btn).dataset.tab;
       btn.setAttribute("aria-selected", String(tab === ui.tab));
+      // Roving tabindex: only the selected tab is in the Tab order; arrow keys move between tabs.
+      btn.setAttribute("tabindex", tab === ui.tab ? "0" : "-1");
       /** @type {HTMLButtonElement} */ (btn).disabled = !design;
     }
     for (const tab of TABS) $(`tab-${tab}`).hidden = !design || tab !== ui.tab;
@@ -595,6 +725,8 @@
       renderHome(state);
       return;
     }
+    // Approval applies to the current version only, never to an older one shown read-only.
+    /** @type {HTMLButtonElement} */ ($("btn-approve")).disabled = !design.hasDiagram || editor.viewingVersion != null;
     renderVersions(design);
     renderQuestions(design);
     renderAssessment(design);
@@ -999,8 +1131,27 @@
     const html = w.DOMPurify.sanitize(w.marked.parse(markdown, { gfm: true }), { USE_PROFILES: { html: true } });
     container.innerHTML = html;
     for (const a of container.querySelectorAll("a[href]")) {
-      a.setAttribute("target", "_blank");
-      a.setAttribute("rel", "noopener noreferrer");
+      const href = a.getAttribute("href") ?? "";
+      if (/^(https?:|mailto:)/i.test(href)) {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener noreferrer");
+        continue;
+      }
+      // Relative links point at files next to design.md. The design's artifacts open their tab;
+      // other files only exist in the repository, so the link is shown as plain text.
+      const file = href.replace(/^\.\//, "").split(/[?#]/)[0];
+      const tab = ARTIFACT_TABS[file];
+      if (tab) {
+        a.setAttribute("href", `#${tab}`);
+        a.setAttribute("title", `Open the ${tab} tab`);
+        a.addEventListener("click", (event) => {
+          event.preventDefault();
+          selectTab(tab);
+        });
+      } else {
+        a.removeAttribute("href");
+        a.setAttribute("title", `${href} (a file in the repository)`);
+      }
     }
     const blocks = Array.from(container.querySelectorAll("pre > code.language-mermaid"));
     if (blocks.length > 0) void renderMermaid(blocks);
@@ -1047,6 +1198,13 @@
 
   /** @param {boolean} [force] Rebuild even when the data is unchanged (rows added or removed). */
   function renderPolicies(force = false) {
+    // An unreadable policies.json must be fixed in the repository; saving would overwrite it.
+    const error = ui.state?.policiesError ?? null;
+    const errorEl = $("policies-error");
+    errorEl.hidden = !error;
+    errorEl.textContent = error ?? "";
+    /** @type {HTMLButtonElement} */ ($("btn-save-policies")).disabled = Boolean(error);
+    /** @type {HTMLButtonElement} */ ($("btn-add-policy")).disabled = Boolean(error);
     const body = $("policy-rows");
     const signature = JSON.stringify(ui.policies);
     if (!force && signature === policiesShown) return;
@@ -1098,6 +1256,18 @@
     for (const btn of document.querySelectorAll(".tabs button")) {
       btn.addEventListener("click", () => selectTab(/** @type {HTMLElement} */ (btn).dataset.tab ?? "diagram"));
     }
+    $("tabs").addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {
+      const buttons = /** @type {HTMLButtonElement[]} */ (Array.from(document.querySelectorAll(".tabs button"))).filter((b) => !b.disabled);
+      const index = buttons.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
+      if (index === -1 || buttons.length === 0) return;
+      /** @type {Record<string, number>} */
+      const moves = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: buttons.length - 1 };
+      if (!(event.key in moves)) return;
+      event.preventDefault();
+      const next = buttons[(moves[event.key] + buttons.length) % buttons.length];
+      selectTab(next.dataset.tab ?? "diagram");
+      next.focus();
+    });
     $("design-select").addEventListener("change", (/** @type {Event} */ e) => {
       const slug = /** @type {HTMLSelectElement} */ (e.target).value || null;
       editor.viewingVersion = null;
@@ -1107,7 +1277,15 @@
       const value = /** @type {HTMLSelectElement} */ (e.target).value;
       viewVersion(value ? Number(value) : null);
     });
-    $("btn-approve").addEventListener("click", () => run(() => action("approve"), "Approved. The agent was notified."));
+    $("btn-approve").addEventListener("click", () =>
+      run(async () => {
+        if (editor.viewingVersion != null) throw new Error("You are viewing an older version. Go back to the current version to approve it.");
+        await settleEdits();
+        const shown = editor.loadedSlug === ui.slug && editor.loadedVersion != null && !editor.readOnly;
+        // Approve exactly the version the user looked at; the extension rejects it if it moved on.
+        await action("approve", { version: shown ? editor.loadedVersion : ui.state?.design?.version });
+      }, "Approved. The agent was notified."),
+    );
     $("btn-publish").addEventListener("click", () => {
       if (window.confirm("Ask the agent to export, commit this design on a branch, open a pull request and comment on the issue?")) {
         void run(() => action("publish"), "Publish request sent to the agent");
@@ -1154,8 +1332,15 @@
         /** @type {HTMLDetailsElement} */ (btn.closest("details")).open = false;
         const format = /** @type {HTMLElement} */ (btn).dataset.export ?? "png";
         void run(async () => {
-          const data = await exportData(format);
-          const res = await action("export", { format, data });
+          // Exports become the design's canonical images, so only the current, unhighlighted
+          // diagram can be exported. The result is bound to the design and version it showed.
+          if (editor.viewingVersion != null) throw new Error("You are viewing an older version. Go back to the current version to export.");
+          if (highlightKey()) throw new Error("Clear the highlight before exporting.");
+          const slug = ui.slug;
+          if (!slug) throw new Error("No design selected");
+          await settleEdits();
+          const result = await exportData(format, () => editor.loadedSlug === slug && !editor.loadedHighlighted && !editor.readOnly);
+          const res = await action("export", { slug: result.slug, format, data: result.data, version: result.version });
           toast(`Saved ${res.file}`);
         });
       });

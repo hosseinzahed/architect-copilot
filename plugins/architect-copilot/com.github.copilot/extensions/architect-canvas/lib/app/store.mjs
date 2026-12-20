@@ -133,6 +133,9 @@ function readText(file) {
   });
 }
 
+/** policies.json exists but cannot be used; callers must not treat it as "no policies". */
+export class PolicyFileError extends Error {}
+
 export class DesignStore extends EventEmitter {
   /**
    * @param {{ root: string, scratchDir?: string }} options
@@ -265,15 +268,24 @@ export class DesignStore extends EventEmitter {
     );
   }
 
+  /**
+   * Team governance policies. A missing file means no policies; an unreadable one throws
+   * PolicyFileError so assessments never silently skip the team's rules.
+   */
   async readPolicies() {
-    const text = await readText(path.join(this.designsDir, POLICIES_FILE));
-    if (!text) return [];
+    const file = path.join(this.designsDir, POLICIES_FILE);
+    const text = await readText(file);
+    if (text === null || text.trim() === "") return [];
+    const name = this.relative(file);
+    let parsed;
     try {
-      const parsed = JSON.parse(text);
-      return Array.isArray(parsed) ? parsed : Array.isArray(parsed?.policies) ? parsed.policies : [];
-    } catch {
-      return [];
+      parsed = JSON.parse(text);
+    } catch (error) {
+      throw new PolicyFileError(`${name} is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix or delete the file.`);
     }
+    const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && Array.isArray(parsed.policies) ? parsed.policies : null;
+    if (!list) throw new PolicyFileError(`${name} must be a JSON array of policies or an object with a "policies" array. Fix or delete the file.`);
+    return list;
   }
 
   /** @param {any[]} policies */

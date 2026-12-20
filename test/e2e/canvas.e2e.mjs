@@ -382,6 +382,142 @@ try {
     assert.match(await readFile(path.join(root, svg.file), "utf8"), /^<svg/);
   });
 
+  await step("a superseded diagram response never replaces the newer selection", async () => {
+    if (useRealDrawio) return;
+    await page.click('[data-tab="diagram"]');
+    /** @type {() => void} */
+    let release = () => undefined;
+    const gate = new Promise((resolve) => (release = () => resolve(undefined)));
+    let held = false;
+    /** @param {import("playwright-core").Route} route */
+    const hold = async (route) => {
+      if (held) return route.continue();
+      held = true;
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    };
+    await page.route("**/api/diagram*", hold);
+    try {
+      await page.selectOption("#design-select", other.slug);
+      await until(() => held, "held request for the other design");
+      await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design loaded by a newer request");
+      await page.selectOption("#design-select", slug);
+      await until(async () => /label="Buyer"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "current design loaded");
+      await page.waitForTimeout(1000);
+      const loads = await inDrawio("window.loads");
+      release();
+      await page.waitForTimeout(800);
+      assert.equal(await inDrawio("window.loads"), loads, "the stale response was discarded");
+      assert.doesNotMatch((await inDrawio("window.lastLoad")).xml, /label="Solo"/);
+      assert.equal(await page.inputValue("#design-select"), slug);
+    } finally {
+      release();
+      await page.unroute("**/api/diagram*", hold);
+    }
+  });
+
+  await step("a failed diagram fetch is retried on the next refresh", async () => {
+    if (useRealDrawio) return;
+    let failed = false;
+    /** @param {import("playwright-core").Route} route */
+    const failOnce = async (route) => {
+      if (failed) return route.continue();
+      failed = true;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: false, error: "simulated outage" }) });
+    };
+    await page.route("**/api/diagram*", failOnce);
+    try {
+      const before = await service.getState(slug);
+      await service.patchDiagram(slug, before.version, [{ op: "add_node", node: { id: "search", label: "Search", service: "Azure AI Search", tier: "ai" } }]);
+      await until(() => failed, "failed fetch");
+      await page.waitForSelector("#toast.error:not([hidden])");
+      await writeFile(path.join(root, "docs/architecture", slug, "design.md"), `# Retry ${Date.now()}\n`);
+      await until(async () => /label="Search"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "retried load");
+    } finally {
+      await page.unroute("**/api/diagram*", failOnce);
+    }
+  });
+
+  await step("an edit right after a load is saved, and toolbar actions wait for pending edits", async () => {
+    if (useRealDrawio) return;
+    await page.waitForSelector("#toast", { state: "hidden", timeout: 15000 });
+    // Inside the post-load settle window: such edits used to be dropped.
+    const xml = String(await inDrawio("window.currentXml()"));
+    await drawio()?.evaluate((next) => /** @type {any} */ (window).simulateEdit(next), xml.replace('label="Search"', 'label="Catalog Search"'));
+    await until(async () => (await service.getState(slug)).diagram.nodes.some((/** @type {any} */ n) => n.label === "Catalog Search"), "edit in the settle window saved");
+    // Fix immediately after an edit: the edit is saved first and survives the fix.
+    await page.waitForTimeout(1600);
+    const next = String(await inDrawio("window.currentXml()"));
+    await drawio()?.evaluate((x) => /** @type {any} */ (window).simulateEdit(x), next.replace('label="Catalog Search"', 'label="Product Search"'));
+    await page.click("#btn-fix");
+    await until(async () => /Layout fixed/.test(String(await page.textContent("#toast"))), "fix finished");
+    assert.equal(await page.isVisible("#toast.error"), false);
+    const state = await service.getState(slug);
+    assert.ok(state.diagram.nodes.some((/** @type {any} */ n) => n.label === "Product Search"), "the pending edit was saved before the fix");
+  });
+
+  await step("older versions are read-only: no approval, no export", async () => {
+    if (useRealDrawio) return;
+    const png = path.join(root, "docs/architecture", slug, "architecture.png");
+    const before = existsSync(png) ? await readFile(png) : null;
+    const older = await page.$$eval("#version-select option", (options) => options.map((o) => /** @type {HTMLOptionElement} */ (o).value).filter(Boolean));
+    await page.selectOption("#version-select", older[older.length - 1]);
+    await page.waitForSelector("#version-notice:not([hidden])");
+    assert.equal(await page.isDisabled("#btn-approve"), true);
+    await page.click("details.menu summary");
+    await page.click('[data-export="png"]');
+    await page.waitForSelector("#toast.error:not([hidden])");
+    assert.match(String(await page.textContent("#toast")), /older version/);
+    assert.deepEqual(existsSync(png) ? await readFile(png) : null, before, "nothing was written");
+    await page.click("text=Back to current");
+    await page.waitForSelector("#version-notice", { state: "hidden" });
+    assert.equal(await page.isDisabled("#btn-approve"), false);
+  });
+
+  await step("an agent export names its design: the canvas switches to it and clears the highlight", async () => {
+    if (useRealDrawio) return;
+    await instance.invokeAction("highlight_nodes", { slug, nodeIds: ["db"] });
+    await page.selectOption("#design-select", other.slug);
+    await until(async () => /label="Solo"/.test((await inDrawio("window.lastLoad"))?.xml ?? ""), "other design shown");
+    const result = await instance.invokeAction("export", { slug, format: "svg" });
+    assert.equal(result.file, `docs/architecture/${slug}/architecture.svg`);
+    assert.equal(await page.inputValue("#design-select"), slug);
+    const exported = (await inDrawio("window.lastLoad")).xml;
+    assert.match(exported, /label="Product Search"/);
+    assert.doesNotMatch(exported, /imageBorder=#e11d48/, "the highlighted preview was not exported");
+    assert.equal(instance.highlight, null);
+  });
+
+  await step("design.md links to the design's artifacts open their tabs", async () => {
+    await writeFile(
+      path.join(root, "docs/architecture", slug, "design.md"),
+      "# Links\n\nSee the [assessment](assessment.md), the [diagram](./architecture.drawio) and [notes](notes/adr-1.md).\n",
+    );
+    await page.click('[data-tab="design"]');
+    await page.waitForSelector("#design-doc a[title='Open the assessment tab']");
+    assert.equal(await page.getAttribute("#design-doc a:text('notes')", "href"), null, "other relative files are plain text");
+    await page.click("#design-doc a:text('assessment')");
+    assert.equal(await page.getAttribute('[data-tab="assessment"]', "aria-selected"), "true");
+    assert.equal(await page.isVisible("#tab-assessment"), true);
+  });
+
+  await step("tabs are an accessible tab widget with arrow-key navigation", async () => {
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-controls"), "tab-design");
+    assert.equal(await page.getAttribute("#tab-design", "aria-labelledby"), "tabbtn-design");
+    assert.equal(await page.getAttribute('[data-tab="assessment"]', "tabindex"), "0");
+    assert.equal(await page.getAttribute('[data-tab="design"]', "tabindex"), "-1");
+    await page.focus('[data-tab="assessment"]');
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.getAttribute('[data-tab="design"]', "aria-selected"), "true");
+    assert.equal(await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).dataset.tab), "design");
+    await page.keyboard.press("End");
+    assert.equal(await page.getAttribute('[data-tab="policies"]', "aria-selected"), "true");
+    await page.keyboard.press("Home");
+    assert.equal(await page.getAttribute('[data-tab="diagram"]', "aria-selected"), "true");
+    assert.equal(await page.getAttribute("#prompt-text", "aria-labelledby"), "prompt-title");
+  });
+
   await step("toolbar buttons post attributed messages to the agent", async () => {
     await page.click('[data-tab="diagram"]');
     if (!useRealDrawio) {
