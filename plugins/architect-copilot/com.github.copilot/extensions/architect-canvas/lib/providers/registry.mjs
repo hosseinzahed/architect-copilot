@@ -22,6 +22,7 @@ import { VALID_TIERS } from "../core/model.mjs";
  * @property {string} [iconId]
  * @property {string} tier
  * @property {string} category
+ * @property {string[]} [capabilities] Capability ids from core/capabilities.mjs.
  */
 
 /**
@@ -29,6 +30,7 @@ import { VALID_TIERS } from "../core/model.mjs";
  * @property {string} type
  * @property {string} label
  * @property {boolean} [network]
+ * @property {string[]} [keywords] Words in a group id/label that imply this type (used by the fixer).
  * @property {string} fill
  * @property {string} stroke
  */
@@ -77,12 +79,20 @@ import { VALID_TIERS } from "../core/model.mjs";
  * @property {ServiceEntry[]} services
  * @property {GroupType[]} groupTypes
  * @property {Framework[]} frameworks
- * @property {{ mcpServer?: string, sources: string[], topicHints: string[] }} [research]
+ * @property {{ mcpServer?: string, tools?: string[], sources: string[], topicHints: string[] }} [research]
  * @property {(service: string) => boolean} [matchesService]
  * @property {Array<[string, string[]]>} [tierKeywords]
+ * @property {Array<[string, string[]]>} [capabilityKeywords] Capability id → keywords matched against label/service.
  * @property {Array<{ keywords: string[], iconId: string }>} [keywordIcons]
- * @property {(diagram: import("../core/model.mjs").Diagram, ctx: { registry: Registry }) => Finding[]} [validate]
- * @property {(diagram: import("../core/model.mjs").Diagram, ctx: { registry: Registry }) => PillarCheck[]} [pillarChecks]
+ * @property {(diagram: import("../core/model.mjs").Diagram, ctx: RuleContext) => Finding[]} [validate]
+ * @property {(diagram: import("../core/model.mjs").Diagram, ctx: RuleContext) => PillarCheck[]} [pillarChecks]
+ */
+
+/**
+ * @typedef {Object} RuleContext
+ * @property {Registry} registry
+ * @property {Array<{ rule?: string, enabled?: boolean }>} [policies]
+ * @property {string[]} [platforms]
  */
 
 /**
@@ -128,6 +138,8 @@ export function createRegistry(packs) {
   const reverseUri = new Map();
   /** @type {Map<string, GroupType>} */
   const groupTypes = new Map();
+  /** @type {Map<string, string[]>} "pack:iconId" → capabilities of services drawn with that icon */
+  const iconCapabilities = new Map();
 
   for (const pack of packs) {
     const ids = new Map();
@@ -144,6 +156,10 @@ export function createRegistry(packs) {
       for (const name of [service.name, ...(service.aliases ?? [])]) {
         const key = cleanServiceName(name);
         if (key && !serviceIndex.has(key)) serviceIndex.set(key, { pack, service });
+      }
+      if (service.iconId && service.capabilities?.length) {
+        const key = `${pack.id}:${service.iconId}`;
+        iconCapabilities.set(key, [...new Set([...(iconCapabilities.get(key) ?? []), ...service.capabilities])]);
       }
     }
     for (const groupType of pack.groupTypes) {
@@ -302,16 +318,70 @@ export function createRegistry(packs) {
     return undefined;
   }
 
+  /**
+   * Capabilities a node provides: from its service entry, from any service sharing its icon,
+   * and from pack capability keywords matched against its label and service.
+   * @param {import("../core/model.mjs").DiagramNode} node
+   * @returns {Set<string>}
+   */
+  function capabilitiesOf(node) {
+    /** @type {Set<string>} */
+    const caps = new Set();
+    const svc = serviceOf(node);
+    for (const cap of svc?.service.capabilities ?? []) caps.add(cap);
+    const icon = findIcon(node.provider, node.iconId);
+    if (icon) for (const cap of iconCapabilities.get(`${icon.pack.id}:${icon.icon.id}`) ?? []) caps.add(cap);
+    const text = ` ${normalizeText(`${node.label ?? ""} ${node.service ?? ""}`)} `;
+    for (const pack of packs) {
+      for (const [cap, keywords] of pack.capabilityKeywords ?? []) {
+        if (!caps.has(cap) && keywords.some((kw) => text.includes(` ${kw} `))) caps.add(cap);
+      }
+    }
+    return caps;
+  }
+
   /** @param {string | undefined} type */
   function groupType(type) {
     return type ? groupTypes.get(type) : undefined;
   }
 
+  /**
+   * Infer a group type from the words in a group's id and label (e.g. "prod-vnet" → "vnet").
+   * Earlier packs win, so a platform pack's specific type beats the generic "network".
+   * @param {{ id: string, label: string }} group
+   * @returns {string | undefined}
+   */
+  function inferGroupType(group) {
+    const text = ` ${normalizeText(`${group.id} ${group.label}`)} `;
+    for (const pack of packs) {
+      for (const gt of pack.groupTypes) {
+        if ((gt.keywords ?? []).some((kw) => text.includes(` ${kw} `))) return gt.type;
+      }
+    }
+    return undefined;
+  }
+
   /** @param {{ id: string, label: string, type?: string }} group */
   function isNetworkGroup(group) {
-    const gt = groupType(group.type);
+    const gt = groupType(group.type) ?? groupType(inferGroupType(group));
     if (gt) return Boolean(gt.network);
     return /\b(vnet|vpc|virtual network|network|subnet)\b/.test(`${group.type ?? ""} ${group.id} ${group.label}`.toLowerCase());
+  }
+
+  /**
+   * Packs that apply to a design: referenced by any node or listed in the target platforms.
+   * The generic pack is never "active" for framework purposes.
+   * @param {import("../core/model.mjs").Diagram | null | undefined} diagram
+   * @param {string[]} [platforms]
+   * @returns {ProviderPack[]}
+   */
+  function activePacks(diagram, platforms = []) {
+    const ids = new Set(platforms.map((p) => String(p).toLowerCase()));
+    for (const node of diagram?.nodes ?? []) {
+      const provider = node.provider ?? inferProvider(node);
+      if (provider) ids.add(provider);
+    }
+    return packs.filter((p) => p.id !== "generic" && ids.has(p.id));
   }
 
   /**
@@ -351,6 +421,7 @@ export function createRegistry(packs) {
       description: pack.description,
       frameworks: pack.frameworks,
       groupTypes: pack.groupTypes.map((g) => ({ type: g.type, label: g.label, network: Boolean(g.network) })),
+      serviceCount: pack.services.length,
       iconCount: pack.icons.length,
       curatedIconCount: pack.icons.filter((i) => i.curated).length,
       research: pack.research ?? null,
@@ -370,9 +441,14 @@ export function createRegistry(packs) {
     categoryOf,
     inferTier,
     groupType,
+    inferGroupType,
     isNetworkGroup,
+    capabilitiesOf,
+    activePacks,
+    serviceOf,
     searchIcons,
     describe,
+    isAllowedLibraryUrl,
   };
 }
 
