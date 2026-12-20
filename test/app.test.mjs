@@ -262,6 +262,24 @@ test("clarifying questions validate input and record answers", async () => {
     assert.equal(round.status, "answered");
     const state = await service.getState(slug);
     assert.deepEqual(state.clarifications[0].questions[1], { id: "compliance", question: "Compliance?", answer: ["GDPR"] });
+
+    // Round numbers stay unique when a pending round is replaced, so reopening an undelivered
+    // round never reopens an older one.
+    const ask = (/** @type {string} */ id) => service.askQuestions(slug, { questions: [{ id, question: `${id}?`, type: "text" }] });
+    await ask("two");
+    await ask("three");
+    await service.answerQuestions(slug, { three: "x" });
+    await ask("four");
+    await service.answerQuestions(slug, { four: "y" });
+    const rounds = (await service.store.readModel(slug)).clarifications.map((/** @type {any} */ c) => c.round);
+    assert.equal(new Set(rounds).size, rounds.length, `unique round numbers: ${rounds}`);
+    const last = rounds.at(-1);
+    assert.deepEqual(await service.reopenQuestions(slug, last), { reopened: true });
+    const after = (await service.store.readModel(slug)).clarifications;
+    assert.deepEqual(
+      after.map((/** @type {any} */ c) => c.status),
+      ["answered", "answered", "pending"],
+    );
   } finally {
     await cleanup();
   }
@@ -417,13 +435,11 @@ test("service: snapshots keep cell ids, formatting-only edits persist, approval 
     const current = await service.store.readModel(slug);
     const sameCells = cells;
     const styled = "<mxfile><diagram>red edge</diagram></mxfile>";
-    const afterLoad = await service.applyUserEdit(slug, { baseVersion: current.version, cells: sameCells, xml: styled, afterLoad: true });
-    assert.deepEqual(afterLoad, { changed: false, version: current.version });
-    assert.notEqual(await service.store.readArtifact(slug, "architecture.drawio"), styled, "a post-load re-serialization is not an edit");
     const formatted = await service.applyUserEdit(slug, { baseVersion: current.version, cells: sameCells, xml: styled });
     assert.deepEqual(formatted, { changed: false, formatted: true, version: current.version });
     assert.equal(await service.store.readArtifact(slug, "architecture.drawio"), styled);
     assert.equal((await service.store.readModel(slug)).version, current.version);
+    assert.deepEqual(await service.applyUserEdit(slug, { baseVersion: current.version, cells: sameCells, xml: styled }), { changed: false, version: current.version }, "the same XML is not rewritten");
 
     await assert.rejects(() => service.approve(slug, { version: 1 }), /now at v\d+, not the v1 you reviewed/);
     assert.equal((await service.approve(slug, { version: current.version })).status, "approved");
@@ -458,6 +474,8 @@ test("invalid policies.json is reported, never treated as an empty policy list",
     const canvasState = JSON.parse((await request(`${opened.url}api/state`)).body);
     assert.deepEqual(canvasState.policies, []);
     assert.match(canvasState.policiesError, /must be a JSON array/);
+    await writeFile(file, "  \n");
+    await assert.rejects(() => service.store.readPolicies(), /not valid JSON/, "an existing blank file is invalid, not empty");
     await rm(file);
     assert.deepEqual(await service.store.readPolicies(), [], "a missing file means no policies");
   } finally {

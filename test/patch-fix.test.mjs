@@ -248,6 +248,29 @@ test("fix: never inserts a gateway that already fronts another app", () => {
   assert.ok(result.issues.some((/** @type {string} */ i) => i.includes("App B") && i.includes("Review")));
 });
 
+test("fix: a single unused gateway fronts only one of several directly called apps", () => {
+  const result = fixDiagram(
+    {
+      title: "x",
+      nodes: [
+        { id: "user", label: "User", tier: "client" },
+        { id: "apim", label: "APIM", service: "Azure API Management", tier: "edge" },
+        { id: "a", label: "App A", service: "Azure App Service", tier: "compute" },
+        { id: "b", label: "App B", service: "Azure App Service", tier: "compute" },
+      ],
+      connections: [
+        { from: "user", to: "a" },
+        { from: "user", to: "b" },
+      ],
+    },
+    { registry },
+  );
+  const conns = result.data?.connections ?? [];
+  assert.ok(conns.some((/** @type {any} */ c) => c.from === "apim" && c.to === "a"));
+  assert.ok(!conns.some((/** @type {any} */ c) => c.from === "apim" && c.to === "b"), "the gateway now fronts App A");
+  assert.ok(conns.some((/** @type {any} */ c) => c.from === "user" && c.to === "b"));
+});
+
 test("fix: does not route clients through non-entry edge services", () => {
   const result = fixDiagram(
     {

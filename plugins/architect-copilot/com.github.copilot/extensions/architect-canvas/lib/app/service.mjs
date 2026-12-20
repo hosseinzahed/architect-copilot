@@ -537,9 +537,9 @@ export function createDesignService(store, registry) {
     /**
      * Apply edits the user made in the draw.io editor.
      * @param {string} slug
-     * @param {{ baseVersion: number, cells: any[], xml?: string, origin?: string, afterLoad?: boolean }} edit
-     *   afterLoad: the autosave arrived right after the page loaded this diagram, so an unchanged
-     *   model means draw.io only re-serialized it and the XML is not a user edit.
+     * @param {{ baseVersion: number, cells: any[], xml?: string, origin?: string }} edit The page skips
+     *   autosaves that only re-serialize the diagram it just loaded, so an unchanged model with
+     *   different XML is a formatting edit.
      */
     async applyUserEdit(slug, edit) {
       const model = await load(slug);
@@ -552,7 +552,7 @@ export function createDesignService(store, registry) {
       const result = diffEditorCells(model.diagram, edit.cells, { registry, cellIds: model.sync?.cellIds });
       if (!result.changed) {
         // Formatting-only edits (colors, waypoints, styles) don't change the model but must persist.
-        if (xml && !edit.afterLoad && xml !== (await store.readArtifact(slug, ARTIFACTS.drawio))) {
+        if (xml && xml !== (await store.readArtifact(slug, ARTIFACTS.drawio))) {
           await store.writeArtifact(slug, ARTIFACTS.drawio, xml, { emit: false });
           return { changed: false, formatted: true, version: model.version };
         }
@@ -588,9 +588,13 @@ export function createDesignService(store, registry) {
     async askQuestions(slug, args) {
       const model = await load(slug);
       const questions = cleanQuestions(args.questions);
+      // Round numbers are never reused (a replaced pending round keeps its number retired), so a
+      // round number identifies one round.
+      const previous = model.clarifications ?? [];
+      const round = Math.max(0, previous.length, ...previous.map((/** @type {any} */ c) => Number(c.round) || 0)) + 1;
       model.clarifications = [
-        ...(model.clarifications ?? []).filter((/** @type {any} */ c) => c.status === "answered"),
-        { round: (model.clarifications?.length ?? 0) + 1, intro: str(args.intro).slice(0, 1000) || undefined, questions, status: "pending", askedAt: now(), answers: null },
+        ...previous.filter((/** @type {any} */ c) => c.status === "answered"),
+        { round, intro: str(args.intro).slice(0, 1000) || undefined, questions, status: "pending", askedAt: now(), answers: null },
       ];
       if (model.status === "draft") model.status = "clarifying";
       model.updatedAt = now();

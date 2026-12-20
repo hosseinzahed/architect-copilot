@@ -46,7 +46,9 @@ Groups are one level deep in v1; pick the boundary that matters most (usually `v
   `properties.sku`; budgets in Cost Management.
 
 Record these decisions in node `properties` (`sku`, `zones`, `redundancy`, `identity`,
-`publicNetworkAccess`, `waf`, `name`, `region`) so the assessment can see them. Front Door and
+`publicNetworkAccess`, `waf`, `name`, `region`) so the assessment can see them. Use
+`identity: system-assigned` (or `user-assigned`) for managed identities, and set
+`publicNetworkAccess: disabled` on PaaS data services even when they have a private endpoint. Front Door and
 Application Gateway count as WAF protection only with `waf` (or `wafPolicy`) or a WAF SKU.
 
 ## Naming

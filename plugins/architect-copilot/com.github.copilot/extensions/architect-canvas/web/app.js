@@ -40,11 +40,15 @@
     requestedKey: null,
     /** Token of the latest load request; responses for older tokens are discarded. */
     loadSeq: 0,
-    /** @type {Array<{ seq: number, key: string, slug: string, version: number, readOnly: boolean, highlighted: boolean }>} Loads sent to draw.io, acknowledged in order. */
+    /** @type {Array<{ seq: number, key: string, slug: string, version: number, readOnly: boolean, highlighted: boolean, xml: string }>} Loads sent to draw.io, acknowledged in order. */
     sentLoads: [],
+    /** @type {string | null} XML of the diagram draw.io acknowledged loading. */
+    loadedXml: null,
     loadedHighlighted: false,
-    /** @type {string | null} Why the last save failed (checked before model-dependent actions). */
+    /** @type {string | null} Why the last save failed. Kept until a save succeeds or the editor reloads. */
     saveFailure: null,
+    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null } | null} A save that failed for a retryable reason; retried with the next flush. */
+    failedSave: null,
     /** @type {number | null} */
     loadedVersion: null,
     /** @type {number | null} */
@@ -53,7 +57,7 @@
     suppressUntil: 0,
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     saveTimer: undefined,
-    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean } | null} */
+    /** @type {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null } | null} */
     pendingSave: null,
     /** Saves run one after another so each can rebase onto the version the previous one produced. */
     saveChain: Promise.resolve(),
@@ -113,10 +117,13 @@
   /** Ids of this page's own api/view posts, so their SSE echoes are not applied a second time. */
   const ownViews = new Set();
   let viewSeq = 0;
+  /** @type {string | null} The page's most recent view post; only its echo can change the tab. */
+  let latestOwnView = null;
   /** @param {{ slug?: string | null, tab?: string }} view */
   function postView(view) {
     const viewId = `${Date.now().toString(36)}-${++viewSeq}`;
     ownViews.add(viewId);
+    latestOwnView = viewId;
     return post("api/view", { ...view, viewId }).catch((error) => {
       ownViews.delete(viewId);
       throw error;
@@ -294,6 +301,7 @@
 
   /** Nothing reliable is in the editor: ignore autosaves until the next acknowledged load. */
   function forgetLoads() {
+    editor.loadedXml = null;
     editor.loadedKey = null;
     editor.requestedKey = null;
     editor.loadedSlug = null;
@@ -333,8 +341,12 @@
           editor.loadedSlug = ack.slug;
           editor.loadedVersion = ack.version;
           editor.loadedHighlighted = ack.highlighted;
+          editor.loadedXml = ack.xml;
           editor.readOnly = ack.readOnly;
           editor.suppressUntil = Date.now() + LOAD_SETTLE_MS;
+          // The editor now shows the server's diagram: an earlier failed save has nothing left to retry.
+          editor.failedSave = null;
+          editor.saveFailure = null;
           notifyEditorWaiters();
         }
         break;
@@ -393,7 +405,7 @@
     }
     const readOnly = !res.current || Boolean(res.highlighted);
     editor.readOnly = readOnly;
-    editor.sentLoads.push({ seq, key, slug: design.slug, version: res.version, readOnly, highlighted: Boolean(res.highlighted) });
+    editor.sentLoads.push({ seq, key, slug: design.slug, version: res.version, readOnly, highlighted: Boolean(res.highlighted), xml: res.xml });
     toDrawio({ action: "load", xml: res.xml, autosave: readOnly ? 0 : 1, fit: 1 });
   }
 
@@ -534,6 +546,7 @@
       const attrs = {};
       if (isWrapper) for (const attr of Array.from(el.attributes)) attrs[attr.name] = attr.value;
       const num = (/** @type {string} */ name) => (geo?.getAttribute(name) != null ? Number(geo.getAttribute(name)) : undefined);
+      const points = Array.from(geo?.querySelectorAll(':scope > Array[as="points"] > mxPoint') ?? []).map((pt) => [Number(pt.getAttribute("x") ?? 0), Number(pt.getAttribute("y") ?? 0)]);
       cells.push({
         id: isWrapper ? el.getAttribute("id") : cell.getAttribute("id"),
         vertex: cell.getAttribute("vertex") === "1",
@@ -547,10 +560,21 @@
         y: num("y") ?? 0,
         width: num("width") ?? 0,
         height: num("height") ?? 0,
+        ...(points.length ? { points } : {}),
         attrs: isWrapper ? attrs : undefined,
       });
     }
     return cells;
+  }
+
+  /**
+   * Everything a user can change in the editor (cells, labels, attributes, styles, geometry and
+   * waypoints), independent of how draw.io serializes it.
+   * @param {string} xml
+   */
+  async function diagramSignature(xml) {
+    const cells = await parseCells(xml);
+    return JSON.stringify(cells.map((c) => ({ ...c, attrs: c.attrs ? Object.entries(c.attrs).sort(([a], [b]) => a.localeCompare(b)) : undefined })));
   }
 
   /** @param {string} xml */
@@ -558,15 +582,18 @@
     if (!xml || editor.readOnly || !editor.loadedSlug || editor.loadedVersion == null) return;
     clearTimeout(editor.saveTimer);
     // Right after a load, draw.io may re-serialize the diagram. Such autosaves are kept (a real
-    // edit can arrive then too) but flagged, so the extension ignores them if nothing changed.
+    // edit, even a formatting-only one, can arrive then too) and compared with the loaded diagram
+    // when they are saved: only an identical diagram is skipped.
     const settle = Math.max(0, editor.suppressUntil - Date.now());
-    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion, afterLoad: settle > 0 };
+    editor.pendingSave = { xml, slug: editor.loadedSlug, version: editor.loadedVersion, afterLoad: settle > 0, loadedXml: editor.loadedXml };
     editor.saveTimer = setTimeout(flushPendingSave, settle + SAVE_DEBOUNCE_MS);
   }
 
-  /** Save pending editor changes now and wait for every queued save; throw if one failed. */
+  /**
+   * Save pending editor changes now (retrying a failed save) and wait for every queued save. Throws
+   * while a save is failing, so model-dependent actions never run on top of unsaved edits.
+   */
   async function settleEdits() {
-    editor.saveFailure = null;
     while (true) {
       flushPendingSave();
       const chain = editor.saveChain;
@@ -578,12 +605,14 @@
 
   function flushPendingSave() {
     clearTimeout(editor.saveTimer);
-    const pending = editor.pendingSave;
+    // A newer autosave carries the whole editor state, so it supersedes a failed one.
+    const pending = editor.pendingSave ?? editor.failedSave;
     editor.pendingSave = null;
+    editor.failedSave = null;
     if (pending) editor.saveChain = editor.saveChain.then(() => saveEdit(pending));
   }
 
-  /** @param {{ xml: string, slug: string, version: number, afterLoad: boolean }} edit */
+  /** @param {{ xml: string, slug: string, version: number, afterLoad: boolean, loadedXml: string | null }} edit */
   async function saveEdit(edit) {
     // Each autosave carries the whole editor state, so an edit made on top of this page's own
     // earlier save can be rebased onto the version that save produced.
@@ -593,9 +622,13 @@
     }
     const shown = () => editor.loadedSlug === edit.slug && editor.loadedVersion === base;
     try {
+      if (edit.afterLoad && edit.loadedXml && (await diagramSignature(edit.xml)) === (await diagramSignature(edit.loadedXml))) {
+        return; // draw.io re-serialized the diagram it just loaded; nothing changed
+      }
       const cells = await parseCells(edit.xml);
-      const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml, afterLoad: edit.afterLoad });
+      const res = await post("api/edit", { slug: edit.slug, baseVersion: base, cells, xml: edit.xml });
       if (res.conflict) {
+        editor.failedSave = null;
         editor.saveFailure = "Your last edit was not saved because the diagram changed meanwhile. Review the latest version, then try again.";
         toast("Your last edit was not saved because the diagram changed meanwhile (the agent updated it). The latest version is shown; please redo the edit.", { error: true });
         if (shown()) {
@@ -614,7 +647,11 @@
         }
         toast(`Saved: ${(res.summary ?? []).slice(0, 3).join("; ")}`);
       }
+      editor.saveFailure = null;
     } catch (error) {
+      // Keep the edit so the next flush (or a toolbar action) retries it, unless a newer autosave
+      // already carries the editor state.
+      if (!editor.pendingSave) editor.failedSave = edit;
       editor.saveFailure = `Your last edit could not be saved: ${error instanceof Error ? error.message : String(error)}`;
       toast(`Could not save the edit: ${error instanceof Error ? error.message : String(error)}`, { error: true });
     }
@@ -693,13 +730,22 @@
   /** @param {string} tab */
   function selectTab(tab) {
     if (!TABS.includes(tab)) return;
+    showTab(tab);
+    void postView({ tab }).catch(() => undefined);
+  }
+
+  /**
+   * Show a tab locally, without telling the extension.
+   * @param {string} tab
+   */
+  function showTab(tab) {
+    if (!TABS.includes(tab)) return;
     ui.tab = tab;
     renderTabs();
     if (tab === "diagram") {
       if (!editor.started) startEditor();
       else void loadDiagram(false);
     }
-    void postView({ tab }).catch(() => undefined);
   }
 
   function renderTabs() {
@@ -1200,6 +1246,20 @@
 
   /** Signature of the policies the table currently shows; typing keeps it in sync with ui.policies. */
   let policiesShown = "";
+  let policyKeySeq = 0;
+
+  /**
+   * Give every policy row a stable identity (its id, or a page-local key for unsaved or id-less
+   * rows), so focus and edits follow the policy even when rows are added or removed elsewhere.
+   */
+  function assignPolicyKeys() {
+    const seen = new Set();
+    for (const p of ui.policies) {
+      if (!p._key) p._key = typeof p.id === "string" && p.id ? `id-${p.id}` : `new-${++policyKeySeq}`;
+      if (seen.has(p._key)) p._key = `new-${++policyKeySeq}`;
+      seen.add(p._key);
+    }
+  }
 
   /** @param {boolean} [force] Rebuild even when the data is unchanged (rows added or removed). */
   function renderPolicies(force = false) {
@@ -1211,6 +1271,7 @@
     /** @type {HTMLButtonElement} */ ($("btn-save-policies")).disabled = Boolean(error);
     /** @type {HTMLButtonElement} */ ($("btn-add-policy")).disabled = Boolean(error);
     const body = $("policy-rows");
+    assignPolicyKeys();
     const signature = JSON.stringify(ui.policies);
     if (!force && signature === policiesShown) return;
     policiesShown = signature;
@@ -1220,8 +1281,12 @@
   /** @param {HTMLElement} body */
   function buildPolicyRows(body) {
     body.replaceChildren(
-      ...ui.policies.map((p, index) => {
+      ...ui.policies.map((p) => {
+        const rowKey = p._key;
+        const indexOf = () => ui.policies.findIndex((x) => x._key === rowKey);
         const update = (/** @type {string} */ key, /** @type {any} */ value) => {
+          const index = indexOf();
+          if (index === -1) return;
           ui.policies[index] = { ...ui.policies[index], [key]: value };
           ui.policiesDirty = true;
           policiesShown = JSON.stringify(ui.policies);
@@ -1229,21 +1294,22 @@
         const terms = (/** @type {string} */ kind) => (p.check?.[kind] ?? []).join(", ");
         const setTerms = (/** @type {string} */ kind, /** @type {string} */ value) => {
           const list = value.split(",").map((s) => s.trim()).filter(Boolean);
-          const check = { ...(ui.policies[index].check ?? {}), [kind]: list };
+          const check = { ...(ui.policies[indexOf()]?.check ?? {}), [kind]: list };
           update("check", check);
         };
         return h("tr", {}, [
-          h("td", {}, [h("input", { type: "checkbox", "data-focus-key": `${index}:enabled`, checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
-          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:category`, value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:rule`, value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:forbid`, value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
-          h("td", {}, [h("input", { type: "text", "data-focus-key": `${index}:require`, value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "checkbox", "data-focus-key": `${rowKey}:enabled`, checked: p.enabled !== false, onchange: (/** @type {Event} */ e) => update("enabled", /** @type {HTMLInputElement} */ (e.target).checked) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:category`, value: p.category ?? "", placeholder: "security", oninput: (/** @type {Event} */ e) => update("category", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:rule`, value: p.rule ?? "", placeholder: "Data stays in the EU", oninput: (/** @type {Event} */ e) => update("rule", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:forbid`, value: terms("forbid"), placeholder: "public-ip", oninput: (/** @type {Event} */ e) => setTerms("forbid", /** @type {HTMLInputElement} */ (e.target).value) })]),
+          h("td", {}, [h("input", { type: "text", "data-focus-key": `${rowKey}:require`, value: terms("require"), placeholder: "key-vault", oninput: (/** @type {Event} */ e) => setTerms("require", /** @type {HTMLInputElement} */ (e.target).value) })]),
           h("td", {}, [
             h("button", {
               type: "button",
               text: "Remove",
               onclick: () => {
-                ui.policies.splice(index, 1);
+                const index = indexOf();
+                if (index !== -1) ui.policies.splice(index, 1);
                 ui.policiesDirty = true;
                 renderPolicies(true);
               },
@@ -1363,14 +1429,15 @@
       }),
     );
     $("btn-add-policy").addEventListener("click", () => {
-      ui.policies.push({ category: "governance", rule: "", enabled: true });
+      const policy = { category: "governance", rule: "", enabled: true, _key: `new-${++policyKeySeq}` };
+      ui.policies.push(policy);
       ui.policiesDirty = true;
       renderPolicies(true);
-      /** @type {HTMLInputElement | null} */ ($("policy-rows").querySelector(`[data-focus-key="${ui.policies.length - 1}:rule"]`))?.focus();
+      /** @type {HTMLInputElement | null} */ ($("policy-rows").querySelector(`[data-focus-key="${CSS.escape(policy._key)}:rule"]`))?.focus();
     });
     $("btn-save-policies").addEventListener("click", () =>
       run(async () => {
-        await post("api/policies", { policies: ui.policies.filter((p) => String(p.rule ?? "").trim()) });
+        await post("api/policies", { policies: ui.policies.filter((p) => String(p.rule ?? "").trim()).map(({ _key, ...p }) => p) });
         ui.policiesDirty = false;
         await refresh();
       }, "Policies saved"),
@@ -1384,10 +1451,15 @@
     events.addEventListener("view", (e) => {
       const view = JSON.parse(/** @type {MessageEvent} */ (e).data);
       const slugChanged = view.slug !== ui.slug;
-      // The echo of this page's own tab selection: the tab is already shown, and applying an older
-      // echo after quicker clicks would flip it back.
-      if (view.viewId && ownViews.delete(view.viewId) && !slugChanged) {
-        if (refreshing) void refresh();
+      if (view.viewId && ownViews.delete(view.viewId)) {
+        // The echo of this page's own view post. Older echoes are superseded by later local choices
+        // and never change the tab; the latest one reconciles it (an agent view can switch the tab
+        // between the post and its echo). A design change still needs a full refresh.
+        if (view.viewId === latestOwnView && view.tab && view.tab !== ui.tab) showTab(view.tab);
+        if (slugChanged) {
+          editor.viewingVersion = null;
+          void refresh().then(() => loadDiagram(true));
+        } else if (refreshing) void refresh();
         return;
       }
       if (slugChanged) editor.viewingVersion = null;

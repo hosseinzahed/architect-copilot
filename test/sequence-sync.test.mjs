@@ -54,6 +54,24 @@ test("sequence: messages follow the flow, not the connection array order", () =>
   );
   const messages = out.split("\n").filter((l) => l.includes("->>"));
   assert.deepEqual(messages, ["    user->>api: request", "    api->>db: query"]);
+  // A response edge closes a cycle; it still follows the request that leads to it.
+  const cycle = generateMermaidSequence(
+    "Cycle",
+    [
+      { id: "user", label: "User" },
+      { id: "api", label: "API" },
+      { id: "db", label: "DB" },
+    ],
+    [
+      { from: "db", to: "api", label: "rows" },
+      { from: "user", to: "api", label: "request" },
+      { from: "api", to: "db", label: "query" },
+    ],
+  );
+  assert.deepEqual(
+    cycle.split("\n").filter((l) => l.includes("->>")),
+    ["    user->>api: request", "    api->>db: query", "    db->>api: rows"],
+  );
 });
 
 test("sequence: caps participants, handles no edges, and sanitizes", () => {

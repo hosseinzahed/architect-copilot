@@ -440,7 +440,6 @@ export class CanvasInstance {
           baseVersion: Number(body.baseVersion),
           cells: body.cells,
           xml: body.xml,
-          afterLoad: body.afterLoad === true,
           origin: this.instanceId,
         });
       }

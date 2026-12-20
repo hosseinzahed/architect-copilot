@@ -4,7 +4,7 @@
 // structural diagram (services, capabilities, groups and node properties). They produce evidence
 // (node ids) and Microsoft Learn references; the agent adds the cited narrative.
 import { exposedDataStores } from "../../core/capabilities.mjs";
-import { isAffirmative } from "../../core/util.mjs";
+import { isAffirmative, normalizeText } from "../../core/util.mjs";
 import { CAF_ABBREVIATIONS, STORAGE_ICON_IDS } from "./services.mjs";
 
 const LEARN = "https://learn.microsoft.com";
@@ -48,6 +48,14 @@ const DOCS = {
 };
 
 const ORGANIZATION_GROUP_TYPES = new Set(["management-group", "subscription", "resource-group", "landing-zone"]);
+/**
+ * Data services deployed into the workload's virtual network (VNet injection or VMs): placing them in
+ * a VNet group is evidence of private networking. Other (PaaS) data services keep a public endpoint
+ * until publicNetworkAccess is disabled, even with a private endpoint.
+ */
+const VNET_INJECTED_DATA_ICON_IDS = new Set(["sql-managed-instance", "sql-vm", "managed-cassandra", "netapp-files"]);
+/** properties.identity values that name a managed identity (normalized). */
+const MANAGED_IDENTITY_VALUE = /\b(system ?assigned|user ?assigned|managed( identity)?|workload identity|msi)\b/;
 const REDUNDANCY_KEYS = ["zones", "zone", "availabilityZones", "redundancy", "zoneRedundant", "replication", "geoReplication"];
 
 /**
@@ -182,14 +190,18 @@ export function azurePillarChecks(diagram, ctx) {
     reference: DOCS.entra,
   });
   // Every workload that reaches a data store or a vault needs its own credential-free identity:
-  // declared on the node (properties.identity / managedIdentity) or a connected managed identity.
+  // a managed identity declared on the node (properties.identity such as "system-assigned", or
+  // properties.managedIdentity) or a connected managed identity. Other identity descriptions, such as
+  // a service principal with a client secret, are stored credentials.
   const accessors = a.nodes.filter(
     (n) =>
       a.tierOf(n) === "compute" &&
       (diagram.connections ?? []).some((c) => c.from === n.id && (a.caps.get(c.to)?.has("data-store") || a.caps.get(c.to)?.has("secrets"))),
   );
   if (accessors.length > 0) {
-    const missing = accessors.filter((n) => !a.declares(n, ["identity", "managedIdentity"]) && !a.connectedTo(n, "workload-identity"));
+    const managed = (/** @type {DiagramNode} */ n) =>
+      a.declares(n, ["managedIdentity"]) || MANAGED_IDENTITY_VALUE.test(normalizeText(String(n.properties?.identity ?? "")));
+    const missing = accessors.filter((n) => !managed(n) && !a.connectedTo(n, "workload-identity"));
     add({
       id: "waf-sec-workload-identity",
       pillar: "security",
@@ -226,7 +238,10 @@ export function azurePillarChecks(diagram, ctx) {
     });
   }
   if (a.dataStores.length > 0) {
-    const exposed = exposedDataStores(diagram, a.dataStores, (id) => a.caps.get(id), (g) => ctx.registry.isNetworkGroup(g));
+    const iconOf = (/** @type {DiagramNode} */ n) => ctx.registry.serviceOf(n)?.service.iconId ?? n.iconId ?? "";
+    const exposed = exposedDataStores(diagram, a.dataStores, (id) => a.caps.get(id), (g) => ctx.registry.isNetworkGroup(g), {
+      explicitOnly: (n) => !VNET_INJECTED_DATA_ICON_IDS.has(iconOf(n)),
+    });
     const satisfied = exposed.length === 0;
     add({
       id: "waf-sec-network",
@@ -234,7 +249,8 @@ export function azurePillarChecks(diagram, ctx) {
       title: "Data services are reachable only over private networking",
       satisfied,
       nodes: ids(satisfied ? a.dataStores : exposed),
-      recommendation: "Disable public network access on data services and reach them through private endpoints in a virtual network.",
+      recommendation:
+        "Disable public network access on each data service (properties.publicNetworkAccess: disabled) and reach it through a private endpoint; a private endpoint alone does not turn off the public endpoint.",
       reference: DOCS.privateEndpoint,
     });
   }

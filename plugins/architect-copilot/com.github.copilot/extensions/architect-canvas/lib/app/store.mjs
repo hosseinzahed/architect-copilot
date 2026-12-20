@@ -269,7 +269,8 @@ export class DesignStore extends EventEmitter {
   }
 
   /**
-   * Team governance policies. A missing file means no policies; an unreadable one throws
+   * Team governance policies. A missing file means no policies; an unreadable one (including an
+   * empty file, which is not valid JSON) throws
    * PolicyFileError so assessments never silently skip the team's rules.
    */
   async readPolicies() {
@@ -286,7 +287,7 @@ export class DesignStore extends EventEmitter {
   async readPoliciesResult() {
     const file = path.join(this.designsDir, POLICIES_FILE);
     const text = await readText(file);
-    if (text === null || text.trim() === "") return { policies: [], error: null };
+    if (text === null) return { policies: [], error: null };
     const name = this.relative(file);
     let parsed;
     let valid = true;

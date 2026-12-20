@@ -124,7 +124,7 @@ test("assess: improving the design raises pillar scores", () => {
     nodes: [
       ...webApp.nodes.map((n) =>
         n.id === "db"
-          ? { ...n, properties: { zones: "1,2,3", sku: "GP_Gen5_4" } }
+          ? { ...n, properties: { zones: "1,2,3", sku: "GP_Gen5_4", publicNetworkAccess: "disabled" } }
           : n.id === "api"
             ? { ...n, properties: { sku: "P1v3", zones: "3" } }
             : n.id === "fd"
@@ -158,17 +158,29 @@ test("assess: Azure controls are evaluated per node with explicit values", () =>
   assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { zoneRedundant: "false" } }] }, "waf-rel-redundancy").status, "warn");
   assert.equal(check({ ...base, nodes: [{ ...vm, properties: { identity: "none" } }, sql] }, "waf-sec-workload-identity").status, "warn");
   assert.equal(check({ ...base, nodes: [{ ...vm, properties: { identity: "SystemAssigned" } }, sql] }, "waf-sec-workload-identity").status, "pass");
+  assert.equal(check({ ...base, nodes: [{ ...vm, properties: { identity: "user-assigned" } }, sql] }, "waf-sec-workload-identity").status, "pass");
+  assert.equal(
+    check({ ...base, nodes: [{ ...vm, properties: { identity: "service principal using client secret" } }, sql] }, "waf-sec-workload-identity").status,
+    "warn",
+    "a stored credential is not a managed identity",
+  );
   // A disconnected managed identity doesn't cover the workload; a connected one does.
   const mi = { id: "mi", label: "MI", service: "Azure Managed Identity", tier: "security" };
   assert.equal(check({ ...base, nodes: [vm, sql, mi] }, "waf-sec-workload-identity").status, "warn");
   assert.equal(check({ ...base, nodes: [vm, sql, mi], connections: [...base.connections, { from: "vm", to: "mi" }] }, "waf-sec-workload-identity").status, "pass");
-  // An unrelated private endpoint doesn't protect a store; its own endpoint or disabled access does.
+  // PaaS stores need public access disabled: a private endpoint alone leaves the public endpoint on.
   const pe = { id: "pe", label: "PE", service: "Azure Private Endpoint", tier: "edge" };
   const other = { id: "db2", label: "Public DB", service: "Azure Cosmos DB", tier: "data", properties: { publicNetworkAccess: "Enabled" } };
   const net = check({ ...base, nodes: [vm, sql, other, pe], connections: [...base.connections, { from: "pe", to: "db" }] }, "waf-sec-network");
   assert.equal(net.status, "warn");
-  assert.deepEqual(net.nodes, ["db2"]);
+  assert.deepEqual(net.nodes, ["db", "db2"]);
+  assert.match(net.recommendation, /private endpoint alone/);
   assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { publicNetworkAccess: "Disabled" } }] }, "waf-sec-network").status, "pass");
+  assert.equal(check({ ...base, nodes: [vm, { ...sql, properties: { publicNetworkAccess: "not configured" } }] }, "waf-sec-network").status, "warn", "unspecified is not disabled");
+  // VNet-injected services are private when placed in the VNet.
+  const sqlMi = { id: "sqlmi", label: "SQL MI", service: "Azure SQL Managed Instance", tier: "data" };
+  const vnet = { id: "vnet", label: "app-vnet", type: "vnet", children: ["sqlmi"] };
+  assert.equal(check({ title: "t", nodes: [vm, sqlMi], connections: [{ from: "vm", to: "sqlmi" }], groups: [vnet] }, "waf-sec-network").status, "pass");
   // Declared autoscale satisfies the performance check as well as the cost check.
   assert.equal(check({ ...base, nodes: [{ ...vm, properties: { autoscale: "enabled" } }, sql] }, "waf-perf-scale").status, "pass");
   assert.equal(check({ ...base, nodes: [{ ...vm, properties: { autoscale: "off" } }, sql] }, "waf-perf-scale").status, "warn");

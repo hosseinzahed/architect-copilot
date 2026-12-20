@@ -18,10 +18,10 @@ the nuance. Overview: https://learn.microsoft.com/azure/well-architected/
 | Check id | Satisfied when | How to satisfy |
 |---|---|---|
 | `waf-sec-identity` | An identity provider exists. | Microsoft Entra ID with Conditional Access. |
-| `waf-sec-workload-identity` | Every compute node that reaches data or secrets declares `properties.identity` or is connected to a Managed Identity node. | Managed identities + RBAC. |
+| `waf-sec-workload-identity` | Every compute node that reaches data or secrets declares a managed identity (`properties.identity`: `system-assigned` or `user-assigned`, or `properties.managedIdentity`) or is connected to a Managed Identity node. A service principal with a secret does not count. | Managed identities + RBAC. |
 | `waf-sec-secrets` | A vault exists. | Azure Key Vault with RBAC and private endpoint. |
 | `waf-sec-edge` | A WAF protects public ingress: a WAF policy node, or Front Door / Application Gateway with `properties.waf` (or `wafPolicy`) or a WAF SKU such as `WAF_v2`. Azure Firewall and DDoS Protection don't count. | Front Door Premium or Application Gateway WAF policy. |
-| `waf-sec-network` | Each data store declares `publicNetworkAccess: disabled`, or (unless it declares `enabled`) sits in a VNet group or is connected to its private endpoint. | Private endpoints, disable public access. |
+| `waf-sec-network` | Each PaaS data store declares `publicNetworkAccess: disabled` (a private endpoint alone leaves the public endpoint on). VNet-injected services (SQL Managed Instance, SQL on VMs, Managed Cassandra, NetApp Files) may instead sit in a VNet group. | Private endpoints, disable public access. |
 | `waf-sec-posture` | Defender for Cloud or Sentinel exists. | Enable Defender plans (or confirm the platform does). |
 
 ## Cost optimization — https://learn.microsoft.com/azure/well-architected/cost-optimization/

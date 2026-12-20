@@ -49,14 +49,17 @@ export function publicNetworkAccess(node) {
  * its public network access is disabled, or when it does not explicitly enable public access and
  * either sits in a network group or is connected to a private-networking component (for example
  * its private endpoint). An unrelated VPN or private endpoint elsewhere is not evidence.
+ * `explicitOnly(node)` marks stores (such as managed PaaS services) whose public endpoint stays
+ * open unless it is disabled: for them only an explicit "disabled" setting counts.
  * @template {{ id: string, properties?: Record<string, string> }} N
  * @param {{ connections?: Array<{ from: string, to: string }>, groups?: Array<{ id: string, label: string, type?: string, children: string[] }> }} diagram
  * @param {N[]} dataStores
  * @param {(id: string) => Set<string> | undefined} capsOf
  * @param {(group: { id: string, label: string, type?: string }) => boolean} isNetworkGroup
+ * @param {{ explicitOnly?: (node: N) => boolean }} [options]
  * @returns {N[]}
  */
-export function exposedDataStores(diagram, dataStores, capsOf, isNetworkGroup) {
+export function exposedDataStores(diagram, dataStores, capsOf, isNetworkGroup, options = {}) {
   const inNetwork = new Set((diagram.groups ?? []).filter((g) => isNetworkGroup(g)).flatMap((g) => g.children));
   /** @param {string} id */
   const privatelyConnected = (id) =>
@@ -66,7 +69,7 @@ export function exposedDataStores(diagram, dataStores, capsOf, isNetworkGroup) {
   return dataStores.filter((n) => {
     const access = publicNetworkAccess(n);
     if (access === "disabled") return false;
-    if (access === "enabled") return true;
+    if (access === "enabled" || options.explicitOnly?.(n)) return true;
     return !inNetwork.has(n.id) && !privatelyConnected(n.id);
   });
 }

@@ -334,6 +334,28 @@ test("preserved positions that don't overlap are kept exactly", () => {
   }
 });
 
+test("repaired preserved positions are re-checked until clear of every other node", () => {
+  const nodes = ["a", "b", "c", "d"].map((id) => ({ id, label: id.toUpperCase(), tier: "compute" }));
+  const layout = computeLayout(
+    {
+      title: "",
+      nodes,
+      connections: [],
+      groups: [{ id: "g", label: "zone", type: "zone", children: ["a", "b", "c", "d"] }],
+      layout: { nodes: { a: { x: 0, y: 0 }, b: { x: 100, y: 10 }, c: { x: 300, y: 30 }, d: { x: 200, y: 40 } } },
+    },
+    registry,
+  );
+  const points = Object.values(layout.absPositions);
+  for (let i = 0; i < points.length; i++) {
+    for (let j = i + 1; j < points.length; j++) {
+      const [p, q] = [points[i], points[j]];
+      const overlap = p.x < q.x + 140 && p.x + 140 > q.x && Math.abs(p.y - q.y) < 74;
+      assert.ok(!overlap, `${JSON.stringify(p)} overlaps ${JSON.stringify(q)}`);
+    }
+  }
+});
+
 test("mxfile wrapper and share URL round-trip", () => {
   const xml = toMxFile(render({ title: "T", nodes: [{ id: "a", label: "A", tier: "compute" }], connections: [] }), "T");
   assert.match(xml, /^<mxfile host="architect-copilot"[^>]*><diagram id="architecture" name="T"><mxGraphModel/);

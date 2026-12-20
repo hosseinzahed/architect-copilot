@@ -3,7 +3,7 @@
 // Ported from archiverge (MIT, https://github.com/hosseinzahed/archiverge)
 // src/main/copilot/mermaid.ts: BFS ranking, at most 10 participants, sanitization, validation and
 // a minimal fallback.
-import { isObject } from "./util.mjs";
+import { acyclicEdges, isObject, longestPathRanks } from "./util.mjs";
 
 const MAX_PARTICIPANTS = 10;
 
@@ -68,22 +68,12 @@ export function generateMermaidSequence(title, nodes, connections) {
       outTargets.set(src, [...(outTargets.get(src) ?? []), dst]);
       hasIncoming.add(dst);
     }
-    let entryPoints = [...connected].filter((n) => !hasIncoming.has(n));
-    if (entryPoints.length === 0) entryPoints = [...nodeById.keys()].filter((id) => connected.has(id));
-    for (const ep of entryPoints) depth.set(ep, 0);
-    const visited = new Set(entryPoints);
-    const queue = [...entryPoints];
-    while (queue.length > 0) {
-      const current = /** @type {string} */ (queue.shift());
-      for (const target of outTargets.get(current) ?? []) {
-        const d = (depth.get(current) ?? 0) + 1;
-        if (!depth.has(target) || d > (depth.get(target) ?? 0)) depth.set(target, d);
-        if (!visited.has(target)) {
-          visited.add(target);
-          queue.push(target);
-        }
-      }
-    }
+    const byNodeOrder = (/** @type {string} */ a, /** @type {string} */ b) => (nodeOrder.get(a) ?? 999) - (nodeOrder.get(b) ?? 999);
+    let entryPoints = [...connected].filter((n) => !hasIncoming.has(n)).sort(byNodeOrder);
+    if (entryPoints.length === 0) entryPoints = [...connected].sort(byNodeOrder).slice(0, 1);
+    // Rank = longest path from the entry points once back edges (responses in request/response
+    // cycles) are dropped, so every message comes after the messages that lead to it.
+    for (const [id, rank] of longestPathRanks(acyclicEdges(entryPoints, outTargets))) depth.set(id, rank);
     const maxDepth = depth.size > 0 ? Math.max(...depth.values()) : 0;
     for (const n of connected) if (!depth.has(n)) depth.set(n, maxDepth + 1);
     participantIds = [...connected]

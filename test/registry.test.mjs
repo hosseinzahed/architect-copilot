@@ -128,6 +128,10 @@ test("capabilities: Front Door and Application Gateway protect ingress only with
   assert.ok(!caps(fd).has("web-application-firewall"));
   assert.ok(caps({ ...fd, properties: { waf: "Prevention" } }).has("web-application-firewall"));
   assert.ok(!caps({ ...fd, properties: { waf: "disabled" } }).has("web-application-firewall"));
+  assert.ok(
+    !caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "WAF_v2", waf: "disabled" } }).has("web-application-firewall"),
+    "an explicitly disabled WAF wins over the SKU",
+  );
   assert.ok(caps({ label: "AppGW", service: "Azure Application Gateway", properties: { sku: "WAF_v2" } }).has("ingress-protection"));
   assert.ok(!caps({ label: "Firewall", service: "Azure Firewall" }).has("web-application-firewall"));
   assert.ok(caps({ label: "WAF", service: "Azure Web Application Firewall" }).has("web-application-firewall"));
