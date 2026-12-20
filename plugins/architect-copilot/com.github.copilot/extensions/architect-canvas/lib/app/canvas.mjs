@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { ServiceError } from "./service.mjs";
-import { ARTIFACTS, isValidSlug, PolicyFileError } from "./store.mjs";
+import { ARTIFACTS, isValidSlug } from "./store.mjs";
 import { TABS } from "./manifest.mjs";
 import { str } from "../core/util.mjs";
 
@@ -329,16 +329,7 @@ export class CanvasInstance {
     // the response must describe one design consistently.
     const { slug, tab, highlight } = this;
     const designs = await this.service.listDesigns();
-    /** @type {any[]} */
-    let policies = [];
-    /** @type {string | null} */
-    let policiesError = null;
-    try {
-      policies = await this.service.store.readPolicies();
-    } catch (error) {
-      if (!(error instanceof PolicyFileError)) throw error;
-      policiesError = error.message;
-    }
+    const { policies, error: policiesError } = await this.service.store.readPoliciesResult();
     /** @type {any} */
     let design = null;
     if (slug) {
@@ -663,6 +654,47 @@ export class CanvasHost {
     this.log = options.log;
     /** @type {Map<string, CanvasInstance>} */
     this.instances = new Map();
+    /** @type {Map<string, Promise<CanvasInstance>>} Instances whose server is still starting. */
+    this.starting = new Map();
+  }
+
+  /**
+   * The running instance for ctx.instanceId, starting one if needed. Concurrent opens of the same
+   * instance share one start, so a focus/rehydrate race never creates a second server.
+   * @param {{ instanceId: string, service: DesignService, session: SessionLike }} ctx
+   * @returns {Promise<CanvasInstance>}
+   */
+  async instanceFor(ctx) {
+    const pending = this.starting.get(ctx.instanceId);
+    if (pending) {
+      const instance = await pending;
+      instance.session = ctx.session;
+      return instance;
+    }
+    const existing = this.instances.get(ctx.instanceId);
+    if (existing && existing.service === ctx.service) {
+      existing.session = ctx.session;
+      return existing;
+    }
+    if (existing) {
+      existing.close();
+      this.instances.delete(ctx.instanceId);
+    }
+    const created = new CanvasInstance({ instanceId: ctx.instanceId, service: ctx.service, session: ctx.session, webDir: this.webDir, log: this.log });
+    const start = (async () => {
+      try {
+        await created.start();
+      } catch (error) {
+        created.close();
+        throw error;
+      } finally {
+        this.starting.delete(ctx.instanceId);
+      }
+      this.instances.set(ctx.instanceId, created);
+      return created;
+    })();
+    this.starting.set(ctx.instanceId, start);
+    return start;
   }
 
   /**
@@ -678,25 +710,7 @@ export class CanvasHost {
         throw new CanvasActionError("not_found", `Design "${input.slug}" does not exist. Call architect_create_design first.`);
       }
     }
-    let instance = this.instances.get(ctx.instanceId);
-    if (instance && instance.service !== ctx.service) {
-      instance.close();
-      this.instances.delete(ctx.instanceId);
-      instance = undefined;
-    }
-    if (!instance) {
-      const created = new CanvasInstance({ instanceId: ctx.instanceId, service: ctx.service, session: ctx.session, webDir: this.webDir, log: this.log });
-      try {
-        await created.start();
-      } catch (error) {
-        created.close();
-        throw error;
-      }
-      this.instances.set(ctx.instanceId, created);
-      instance = created;
-    } else {
-      instance.session = ctx.session;
-    }
+    const instance = await this.instanceFor(ctx);
     if (input.slug !== undefined || input.tab !== undefined) {
       instance.setView({ slug: input.slug || instance.slug, tab: input.tab });
     }
@@ -717,6 +731,13 @@ export class CanvasHost {
   close(instanceId) {
     this.instances.get(instanceId)?.close();
     this.instances.delete(instanceId);
+    this.starting.get(instanceId)?.then(
+      (instance) => {
+        instance.close();
+        if (this.instances.get(instanceId) === instance) this.instances.delete(instanceId);
+      },
+      () => undefined,
+    );
   }
 
   /**
@@ -732,7 +753,7 @@ export class CanvasHost {
   }
 
   closeAll() {
-    for (const instance of this.instances.values()) instance.close();
+    for (const id of [...this.instances.keys(), ...this.starting.keys()]) this.close(id);
     this.instances.clear();
   }
 }

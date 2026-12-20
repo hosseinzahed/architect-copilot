@@ -305,6 +305,12 @@ test("canvas server: security, state, answers to the agent and command round-tri
     assert.equal(opened.title, "Architect: Canvas test");
     const again = await host.open({ instanceId: "i1", service, session, input: { slug } });
     assert.equal(again.url, opened.url, "open is idempotent");
+    const listeners = service.store.listenerCount("change");
+    const [c1, c2] = await Promise.all([host.open({ instanceId: "c1", service, session, input: { slug } }), host.open({ instanceId: "c1", service, session })]);
+    assert.equal(c1.url, c2.url, "concurrent opens share one server");
+    assert.equal(service.store.listenerCount("change"), listeners + 1);
+    host.close("c1");
+    assert.equal(service.store.listenerCount("change"), listeners);
     await assert.rejects(() => host.open({ instanceId: "i2", service, session, input: { slug: "missing" } }), /does not exist/);
     assert.equal(host.get("i2"), undefined, "a failed open starts no server");
     await assert.rejects(() => host.open({ instanceId: "i3", service, session, input: { slug: "../x" } }), /Invalid design slug/);

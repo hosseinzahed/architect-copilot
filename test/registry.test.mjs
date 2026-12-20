@@ -142,6 +142,21 @@ test("platforms: a recognized service activates its pack whatever the icon provi
   );
 });
 
+test("platforms: icon ids shared by several packs do not activate a platform", () => {
+  const aws = {
+    title: "AWS",
+    nodes: [
+      { id: "u", label: "Users", iconId: "users", tier: "client" },
+      { id: "b", label: "Browser", provider: "aws", iconId: "browser", tier: "client" },
+      { id: "fn", label: "Orders", service: "AWS Lambda", tier: "compute" },
+    ],
+    connections: [],
+  };
+  assert.deepEqual(registry.activePacks(aws, ["aws"]), []);
+  assert.ok(!registry.platformsOf(aws.nodes[0]).has("azure"));
+  assert.ok(registry.platformsOf({ id: "a", label: "A", provider: "generic", iconId: "app-service" }).has("azure"), "an Azure-only icon still counts");
+});
+
 test("group keywords: logical hubs are not virtual networks", () => {
   assert.notEqual(registry.inferGroupType({ id: "event-hub", label: "Event Hub" }), "vnet");
   assert.ok(!registry.isNetworkGroup({ id: "iot-hub", label: "IoT Hub" }));

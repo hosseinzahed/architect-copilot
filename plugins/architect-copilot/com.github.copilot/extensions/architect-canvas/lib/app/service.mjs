@@ -12,7 +12,7 @@ import { applyDiagramPatch, summarizePatchOperations } from "../core/patch.mjs";
 import { sequenceMarkdown } from "../core/sequence.mjs";
 import { diffEditorCells, mergeSummaries } from "../core/sync.mjs";
 import { isObject, slugify, str } from "../core/util.mjs";
-import { ARTIFACTS, assertSlug, isValidSlug, PolicyFileError } from "./store.mjs";
+import { ARTIFACTS, assertSlug, isValidSlug } from "./store.mjs";
 
 export const SCHEMA_VERSION = 1;
 export const STATUSES = /** @type {const} */ (["draft", "clarifying", "designed", "approved", "published"]);
@@ -181,23 +181,15 @@ export function createDesignService(store, registry) {
    * Policies for validation feedback: an invalid policies.json is reported, not fatal.
    * @returns {Promise<{ policies: any[], error: string | null }>}
    */
-  async function readPoliciesSafe() {
-    try {
-      return { policies: await store.readPolicies(), error: null };
-    } catch (error) {
-      if (error instanceof PolicyFileError) return { policies: [], error: error.message };
-      throw error;
-    }
+  function readPoliciesSafe() {
+    return store.readPoliciesResult();
   }
 
   /** Policies for assessments and saving: an invalid policies.json stops the operation. */
   async function readPoliciesStrict() {
-    try {
-      return await store.readPolicies();
-    } catch (error) {
-      if (error instanceof PolicyFileError) throw new ServiceError(`Governance policies could not be read: ${error.message}`);
-      throw error;
-    }
+    const { policies, error } = await store.readPoliciesResult();
+    if (error) throw new ServiceError(`Governance policies could not be read: ${error}`);
+    return policies;
   }
 
   /**

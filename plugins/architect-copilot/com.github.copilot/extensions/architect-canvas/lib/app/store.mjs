@@ -273,19 +273,32 @@ export class DesignStore extends EventEmitter {
    * PolicyFileError so assessments never silently skip the team's rules.
    */
   async readPolicies() {
+    const result = await this.readPoliciesResult();
+    if (result.error) throw new PolicyFileError(result.error);
+    return result.policies;
+  }
+
+  /**
+   * Like readPolicies, but reports an unreadable file as `error` (a fixed message without
+   * exception details) instead of throwing.
+   * @returns {Promise<{ policies: any[], error: string | null }>}
+   */
+  async readPoliciesResult() {
     const file = path.join(this.designsDir, POLICIES_FILE);
     const text = await readText(file);
-    if (text === null || text.trim() === "") return [];
+    if (text === null || text.trim() === "") return { policies: [], error: null };
     const name = this.relative(file);
     let parsed;
+    let valid = true;
     try {
       parsed = JSON.parse(text);
-    } catch (error) {
-      throw new PolicyFileError(`${name} is not valid JSON (${error instanceof Error ? error.message : String(error)}). Fix or delete the file.`);
+    } catch {
+      valid = false;
     }
+    if (!valid) return { policies: [], error: `${name} is not valid JSON. Fix or delete the file.` };
     const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === "object" && Array.isArray(parsed.policies) ? parsed.policies : null;
-    if (!list) throw new PolicyFileError(`${name} must be a JSON array of policies or an object with a "policies" array. Fix or delete the file.`);
-    return list;
+    if (!list) return { policies: [], error: `${name} must be a JSON array of policies or an object with a "policies" array. Fix or delete the file.` };
+    return { policies: list, error: null };
   }
 
   /** @param {any[]} policies */

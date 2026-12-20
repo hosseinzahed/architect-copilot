@@ -355,8 +355,8 @@ export function createRegistry(packs) {
   }
 
   /**
-   * Platforms a node belongs to: its provider, the pack owning its icon, and the pack owning its
-   * service (so an Azure service drawn with a generic icon still activates the Azure pack).
+   * Platforms a node belongs to: its provider, the only pack owning its icon id, and the pack owning
+   * its service (so an Azure service drawn with a generic icon still activates the Azure pack).
    * @param {import("../core/model.mjs").DiagramNode} node
    * @returns {Set<string>}
    */
@@ -365,8 +365,12 @@ export function createRegistry(packs) {
     const ids = new Set();
     const provider = inferProvider(node);
     if (provider) ids.add(provider);
-    const icon = findIcon(node.provider, node.iconId);
-    if (icon) ids.add(icon.pack.id);
+    // An icon identifies a platform only when exactly one pack owns its id: shared ids such as
+    // "users" or "browser" exist in several packs and say nothing about the platform.
+    if (node.iconId) {
+      const owners = packs.filter((p) => iconIndex.get(p.id)?.has(/** @type {string} */ (node.iconId)));
+      if (owners.length === 1) ids.add(owners[0].id);
+    }
     const svc = findService(node.service);
     if (svc) ids.add(svc.pack.id);
     else if (node.service) for (const pack of packs) if (pack.matchesService?.(/** @type {string} */ (node.service))) ids.add(pack.id);
